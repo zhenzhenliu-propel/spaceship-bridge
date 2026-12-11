@@ -70,6 +70,8 @@
     .text-button { background:none; border:0; padding:10px 0; font:12px monospace; color:var(--mint); }
     #toast { position:fixed; bottom:110px; left:50%; transform:translateX(-50%); padding:12px 20px; font:12px monospace; letter-spacing:1px; color:var(--mint); background:#07141ee8; border-bottom:1px solid #8df1d766; pointer-events:none; opacity:0; transition:opacity .3s; z-index:9; }
     #toast.visible { opacity:1; }
+    #capture-mouse { position:absolute; right:38px; bottom:82px; pointer-events:auto; border:1px solid var(--line); border-radius:4px; padding:9px 12px; background:#08141de6; color:var(--mint); font:11px monospace; }
+    @media (max-width:800px) { #capture-mouse { right:22px; } }
     #error { position:fixed; z-index:20; inset:30%; background:#101a27; padding:30px; border:1px solid var(--gold); font:14px/1.7 monospace; overflow:auto; }
     #touch { display:none; position:fixed; bottom:90px; left:25px; z-index:7; grid-template-columns:repeat(3,46px); gap:5px; }
     #touch button { width:46px; height:46px; border:1px solid #8df1d755; background:#0b1e28aa; border-radius:4px; touch-action:none; }
@@ -117,6 +119,7 @@
     </div>
     <div id="mission"><div class="eyebrow">Current destination</div><div class="name" id="destination">Nereid · The quiet frontier</div><div class="detail" id="coordinates">SECTOR 07 / 128.04 · −32.61</div></div>
     <div id="crosshair" hidden></div><div id="prompt" hidden></div>
+    <button id="capture-mouse" hidden type="button" title="Drag the view without capture">Capture mouse</button>
     <div class="bottom">
       <div class="telemetry"><div><span>PROPULSION</span><b id="speed">0.024 c</b></div><div><span>HULL INTEGRITY</span><b>100<span style="display:inline;color:#7f9493"> %</span></b></div><div><span>BRIDGE LIGHTING</span><b id="mood">Cruise</b></div></div>
       <div class="controls"><span><kbd>WASD</kbd>Move</span><span class="optional"><kbd>SHIFT</kbd>Sprint</span><span><kbd>E</kbd>Interact</span><span class="optional"><kbd>M</kbd>Sound</span><span><kbd>ESC</kbd>Release</span></div>
@@ -153,6 +156,7 @@
     window.bridgeErrors = [];
     function reportFailure(message) {
       window.bridgeErrors.push(String(message));
+      if (window.bridgeReady) { console.warn('Bridge runtime:', message); return; }
       const panel = document.getElementById('error');
       panel.hidden = false;
       panel.textContent = 'Bridge initialisation interrupted. Use a WebGL 2 capable browser and allow the Three.js and Spark library imports. ' + message;
@@ -527,7 +531,9 @@
       {name:'Alert',full:'Alert · Crimson & Gold',primary:'#ff4f55',secondary:'#eec06d',bounce:'#853969',ambient:.8}
     ];
     let mode='menu',yaw=0,pitch=-.035,walkTime=0,nearStation=null,moodIndex=0,sectorIndex=0;
-    let warpEnabled=false,warpAmount=0,muted=true,audio=null,ready=false,fallbackLook=false;
+    let warpEnabled=false,warpAmount=0,muted=true,audio=null,ready=false;
+    let audioStarted=false,dragPointer=null,lastPointerX=0,lastPointerY=0;
+    const hasMouseLock=()=>document.pointerLockElement===renderer.domElement;
     let lastTime=performance.now()/1000,lastScreenTime=0,elapsed=0,toastTimer;
     const player=new THREE.Vector3(0,floorHeight(4.9)+1.7,4.9);
     const velocity=new THREE.Vector3(),keys=new Set();
@@ -543,8 +549,24 @@
     ];
     function notify(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3200);}
     function setMute(value){muted=value;if(audio)audio.master.gain.setTargetAtTime(muted?0:.65,audio.ctx.currentTime,.12);$('mute').setAttribute('aria-label',`${muted?'Unmute':'Mute'} sound (M)`);$('mute').title=`${muted?'Unmute':'Mute'} · M`;$('sound-waves').setAttribute('d',muted?'m16 9 6 6m0-6-6 6':'M15 8c3 2 3 6 0 8m3-11c5 3 5 11 0 14');}
+    async function setAudioActive(active){
+      const ctx=audio?.ctx;
+      if(!ctx||ctx.state==='closed')return false;
+      try{
+        if(active&&ctx.state!=='running')await ctx.resume();
+        if(!active&&ctx.state==='running')await ctx.suspend();
+        return audio?.ctx===ctx&&ctx.state==='running';
+      }catch(error){
+        if(ctx.state!=='closed')console.warn('Bridge audio transition:',error);
+        return false;
+      }
+    }
     async function initAudio(){
-      if(audio){if(audio.ctx.state==='suspended')await audio.ctx.resume();return;}
+      if(audio?.ctx.state==='closed')audio=null;
+      if(audio){
+        if(await setAudioActive(true)&&!audioStarted){audioStarted=true;setMute(false);}
+        return;
+      }
       const AudioContext=window.AudioContext||window.webkitAudioContext;
       if(!AudioContext){notify('Audio is unavailable in this browser.');return;}
       try{
@@ -563,17 +585,20 @@
         const noise=ctx.createBufferSource();noise.buffer=buffer;noise.loop=true;
         const airFilter=ctx.createBiquadFilter();airFilter.type='bandpass';airFilter.frequency.value=420;airFilter.Q.value=.6;
         const airGain=ctx.createGain();airGain.gain.value=.045;noise.connect(airFilter);airFilter.connect(airGain);airGain.connect(master);noise.start();
-        audio={ctx,master,engineFilter,oscillators,noise,lfo,airGain};await ctx.resume();setMute(false);
+        audio={ctx,master,engineFilter,oscillators,noise,lfo,airGain};
+        if(await setAudioActive(true)){
+          if(!audioStarted){audioStarted=true;setMute(false);}else setMute(muted);
+        }
       }catch(error){console.warn('Audio unavailable:',error);notify('Audio unavailable; exploration is ready.');}
     }
     function chime(kind='activate'){
-      if(!audio||muted)return;const {ctx,master}=audio;const now=ctx.currentTime;
+      if(!audio||audio.ctx.state!=='running'||muted)return;const {ctx,master}=audio;const now=ctx.currentTime;
       const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.connect(gain);gain.connect(master);
       const hover=kind==='hover';osc.frequency.setValueAtTime(hover?620:440,now);osc.frequency.exponentialRampToValueAtTime(hover?820:880,now+.11);
       gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(hover?.012:.045,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+.3);osc.start(now);osc.stop(now+.32);
     }
     function spool(){
-      if(!audio||muted)return;const {ctx,master}=audio;const now=ctx.currentTime;
+      if(!audio||audio.ctx.state!=='running'||muted)return;const {ctx,master}=audio;const now=ctx.currentTime;
       const osc=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();osc.type='sawtooth';filter.type='lowpass';filter.Q.value=3;
       osc.frequency.setValueAtTime(warpEnabled?48:230,now);osc.frequency.exponentialRampToValueAtTime(warpEnabled?230:42,now+2.3);
       filter.frequency.setValueAtTime(warpEnabled?130:1600,now);filter.frequency.exponentialRampToValueAtTime(warpEnabled?1600:100,now+2.2);
@@ -589,15 +614,35 @@
     }
 
     // ── First person controls, collision, and inspect / return state machine ─────
-    function showPause(){if(mode==='chart'||mode==='return')return;mode='paused';keys.clear();velocity.set(0,0,0);$('boarding').hidden=false;$('start-label').textContent='RETURN TO BRIDGE';$('load-status').textContent='Your orbit is holding. Click to resume.';$('crosshair').hidden=true;$('prompt').hidden=true;document.body.classList.remove('playing');}
-    async function requestLock(){
-      if(coarsePointer){fallbackLook=true;return;}
-      try{if(!renderer.domElement.requestPointerLock)throw new Error('Pointer lock unavailable');await renderer.domElement.requestPointerLock();fallbackLook=false;}
-      catch(error){fallbackLook=true;notify('Drag to look · WASD to move · Esc to pause');}
+    function syncMouseControl(){
+      $('capture-mouse').hidden=mode!=='walk'||coarsePointer||hasMouseLock();
     }
-    function start(){if(!ready)return;mode='walk';$('boarding').hidden=true;$('crosshair').hidden=false;document.body.classList.add('playing');renderer.domElement.focus();void initAudio();void requestLock();}
+    function clearMovement(){keys.clear();dragPointer=null;velocity.set(0,0,0);}
+    function showPause(){
+      if(mode==='menu')return;
+      mode='paused';clearMovement();$('chart').hidden=true;$('boarding').hidden=false;
+      $('start-label').textContent='RETURN TO BRIDGE';$('load-status').textContent='Your orbit is holding. Click to resume.';
+      $('crosshair').hidden=true;$('prompt').hidden=true;document.body.classList.remove('playing');
+      syncMouseControl();
+      if(hasMouseLock())document.exitPointerLock();
+    }
+    async function requestLock(){
+      if(coarsePointer||hasMouseLock())return;
+      try{
+        if(!renderer.domElement.requestPointerLock)throw new Error('Pointer lock unavailable');
+        // Some browsers return undefined here; pointerlockchange reports real success.
+        await renderer.domElement.requestPointerLock();
+      }catch{
+        if(mode==='walk'||mode==='return')notify('Drag to look, or click Capture mouse');
+      }finally{syncMouseControl();}
+    }
+    $('capture-mouse').addEventListener('click',()=>{
+      if(mode!=='walk')return;
+      renderer.domElement.focus();void requestLock();
+    });
+    function start(){if(!ready)return;mode='walk';$('boarding').hidden=true;$('crosshair').hidden=false;document.body.classList.add('playing');renderer.domElement.focus();syncMouseControl();void initAudio();void requestLock();}
     function openChart(){
-      savedView.position.copy(camera.position);savedView.quaternion.copy(camera.quaternion);mode='chart';keys.clear();velocity.set(0,0,0);$('chart').hidden=false;$('crosshair').hidden=true;$('prompt').hidden=true;
+      savedView.position.copy(camera.position);savedView.quaternion.copy(camera.quaternion);mode='chart';clearMovement();$('chart').hidden=false;$('crosshair').hidden=true;$('prompt').hidden=true;syncMouseControl();
       if(document.pointerLockElement)document.exitPointerLock();chime();document.querySelector('.sector.selected').focus();
     }
     function closeChart(){if(mode!=='chart')return;mode='return';$('chart').hidden=true;chime();renderer.domElement.focus();void requestLock();}
@@ -626,38 +671,55 @@
     $('mute').addEventListener('click',async()=>{const existed=!!audio;await initAudio();if(existed)setMute(!muted);});
     $('close-chart').addEventListener('click',closeChart);
     document.querySelectorAll('.sector').forEach(button=>{button.addEventListener('click',()=>selectSector(Number(button.dataset.sector)));button.addEventListener('pointerenter',()=>chime('hover'));});
-    document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===renderer.domElement){fallbackLook=false;if(mode==='paused')start();}else if(mode==='walk'&&!fallbackLook)showPause();});
-    document.addEventListener('pointerlockerror',()=>{if(mode==='walk'){fallbackLook=true;notify('Pointer capture unavailable. Drag to look.');}});
+    document.addEventListener('pointerlockchange',()=>{
+      dragPointer=null;
+      if(hasMouseLock()&&mode!=='walk'&&mode!=='return')document.exitPointerLock();
+      syncMouseControl();
+    });
+    document.addEventListener('pointerlockerror',()=>{
+      syncMouseControl();
+      if(mode==='walk'||mode==='return')notify('Drag to look, or click Capture mouse');
+    });
     document.addEventListener('keydown',event=>{
       if(liveryDialog.open)return;
       if(event.code==='KeyL'&&!event.repeat&&!event.altKey&&!event.metaKey&&!event.ctrlKey){openLivery();return;}
       if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code))event.preventDefault();
       if(event.code==='KeyM'&&!event.repeat){const existed=!!audio;void initAudio().then(()=>{if(existed)setMute(!muted);});}
       if(event.code==='Enter'&&(mode==='menu'||mode==='paused')){event.preventDefault();start();return;}
-      if(event.code==='Escape'){if(mode==='chart'){event.preventDefault();closeChart();}else if(mode==='walk'&&fallbackLook)showPause();return;}
+      if(event.code==='Escape'){if(mode==='chart'){event.preventDefault();closeChart();}else if(mode==='walk'&&!hasMouseLock())showPause();return;}
       if(event.code==='KeyE'&&!event.repeat){event.preventDefault();interact();}
       if(mode==='chart'){if(['Digit1','Digit2','Digit3'].includes(event.code))selectSector(Number(event.code.slice(-1))-1);if(event.code==='Space'&&!event.repeat)selectSector((sectorIndex+1)%3);return;}
       if(mode==='walk')keys.add(event.code);
     });
     document.addEventListener('keyup',event=>keys.delete(event.code));
-    window.addEventListener('blur',()=>{keys.clear();velocity.set(0,0,0);if(mode==='walk')showPause();});
-    document.addEventListener('visibilitychange',()=>{keys.clear();if(document.hidden){if(mode==='walk')showPause();if(audio)void audio.ctx.suspend();}else if(audio&&mode==='walk')void audio.ctx.resume();});
-    let dragging=false,lastPointerX=0,lastPointerY=0;
+    window.addEventListener('blur',()=>{clearMovement();if(mode==='walk')showPause();});
+    document.addEventListener('visibilitychange',()=>{
+      clearMovement();
+      if(document.hidden){
+        if(mode==='walk'||mode==='return'||mode==='chart')showPause();
+        void setAudioActive(false);
+      }else if(mode==='walk'){void setAudioActive(true);}
+    });
     renderer.domElement.addEventListener('pointerdown',event=>{
       if(mode==='chart'){
         const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
         const ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(mapNodes);if(hits.length)selectSector(mapNodes.indexOf(hits[0].object));return;
       }
-      if(mode==='walk'&&fallbackLook){dragging=true;lastPointerX=event.clientX;lastPointerY=event.clientY;renderer.domElement.setPointerCapture(event.pointerId);}
+      if(mode==='walk'&&!hasMouseLock()&&event.button===0&&event.isPrimary){
+        dragPointer=event.pointerId;lastPointerX=event.clientX;lastPointerY=event.clientY;
+        try{renderer.domElement.setPointerCapture(event.pointerId);}catch{/* Document listeners still track the drag. */}
+      }
     });
-    renderer.domElement.addEventListener('pointerup',()=>dragging=false);
-    renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
-    renderer.domElement.addEventListener('lostpointercapture',()=>dragging=false);
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,event=>{
+      if(event.pointerId===dragPointer)dragPointer=null;
+    });
     document.addEventListener('pointermove',event=>{
       if(mode!=='walk')return;
       let dx=0,dy=0;
-      if(document.pointerLockElement===renderer.domElement){dx=event.movementX;dy=event.movementY;}
-      else if(dragging&&event.buttons){dx=event.clientX-lastPointerX;dy=event.clientY-lastPointerY;lastPointerX=event.clientX;lastPointerY=event.clientY;}else{dragging=false;return;}
+      if(hasMouseLock()){dx=event.movementX;dy=event.movementY;}
+      else if(dragPointer===event.pointerId&&(event.buttons&1||event.pointerType==='touch')){
+        dx=event.clientX-lastPointerX;dy=event.clientY-lastPointerY;lastPointerX=event.clientX;lastPointerY=event.clientY;
+      }else return;
       yaw-=dx*.002;pitch=clamp(pitch-dy*.0017,-1.25,1.25);
     });
     renderer.domElement.style.touchAction='none';
@@ -744,7 +806,7 @@
       else if(mode==='chart'){camera.position.lerp(inspectionPosition,1-Math.exp(-dt*4));camera.quaternion.slerp(inspectionCamera.quaternion,1-Math.exp(-dt*4));}
       else if(mode==='return'){
         camera.position.lerp(savedView.position,1-Math.exp(-dt*6));camera.quaternion.slerp(savedView.quaternion,1-Math.exp(-dt*6));
-        if(camera.position.distanceToSquared(savedView.position)<.0002){camera.position.copy(player);camera.rotation.set(pitch,yaw,0);mode='walk';$('crosshair').hidden=false;}
+        if(camera.position.distanceToSquared(savedView.position)<.0002){camera.position.copy(player);camera.rotation.set(pitch,yaw,0);mode='walk';$('crosshair').hidden=false;syncMouseControl();}
       }
       warpAmount=THREE.MathUtils.lerp(warpAmount,warpEnabled?1:0,1-Math.exp(-dt*.85));
       $('speed').textContent=(.024+warpAmount*3.176).toFixed(3)+' c';
@@ -785,9 +847,22 @@
       renderer.setAnimationLoop(animate);
     }catch(error){window.reportFailure(error.message);}
     // Read-only diagnostics make local verification possible without hidden game controls.
-    window.bridgeDiagnostics=()=>({ready,mode,frames,player:{x:player.x,y:player.y,z:player.z},yaw,pitch,station:nearStation?.id??null,warpEnabled,warpAmount,mood:moods[moodIndex].name,sector:sectors[sectorIndex].name,muted,audioState:audio?.ctx.state??'not started',pointerLocked:document.pointerLockElement===renderer.domElement,fallbackLook,colliders:colliders.length,splats:[nebula,ringDust,galaxy,motes].map(m=>m.packedSplats.numSplats),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
+    window.bridgeDiagnostics=()=>({ready,mode,frames,player:{x:player.x,y:player.y,z:player.z},yaw,pitch,station:nearStation?.id??null,warpEnabled,warpAmount,mood:moods[moodIndex].name,sector:sectors[sectorIndex].name,muted,audioState:audio?.ctx.state??'not started',pointerLocked:hasMouseLock(),fallbackLook:!hasMouseLock(),colliders:colliders.length,splats:[nebula,ringDust,galaxy,motes].map(m=>m.packedSplats.numSplats),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
     renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();renderer.setAnimationLoop(null);$('error').hidden=false;$('error').textContent='The graphics context was lost. Reload this page to restart the bridge.';});
-    addEventListener('pagehide',()=>{renderer.setAnimationLoop(null);if(audio)void audio.ctx.close();},{once:true});
+    addEventListener('pagehide',event=>{
+      if(mode!=='menu')showPause();
+      renderer.setAnimationLoop(null);
+      if(event.persisted){void setAudioActive(false);return;}
+      const ctx=audio?.ctx;
+      audio=null;
+      if(ctx&&ctx.state!=='closed')void ctx.close().catch(()=>{});
+    });
+    addEventListener('pageshow',event=>{
+      if(event.persisted&&ready&&!renderer.getContext().isContextLost()){
+        lastTime=performance.now()/1000;
+        renderer.setAnimationLoop(animate);
+      }
+    });
   </script>
 </body>
 </html>
