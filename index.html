@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e1522">
+  <meta name="description" content="Explore the Aurelia: a procedural, playable deep-space navigation bridge.">
+  <title>AURELIA — Beyond the familiar</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6 57 52H7Z' fill='none' stroke='%23c8a46b' stroke-width='3'/%3E%3Ccircle cx='32' cy='34' r='7' fill='%232ee6c5'/%3E%3C/svg%3E">
+  <style>
+    :root { color-scheme: dark; --mint:#8df1d7; --gold:#c8a46b; --white:#e9f0ea; --muted:#93aaa9; --line:rgba(173,203,190,.22); }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#060b14; color:var(--white); font-family:Arial,Helvetica,sans-serif; }
+    canvas#scene { position:fixed; inset:0; width:100%; height:100%; display:block; outline:none; }
+    button { font:inherit; cursor:pointer; color:inherit; }
+    button:focus-visible { outline:2px solid var(--mint); outline-offset:6px; }
+    [hidden] { display:none !important; }
+    .overlay { position:fixed; inset:0; pointer-events:none; }
+    #vignette { background:radial-gradient(ellipse at 50% 43%,transparent 40%,rgba(2,7,14,.4) 100%); }
+    #hud { padding:30px 38px; display:flex; flex-direction:column; justify-content:space-between; }
+    .top,.bottom { display:flex; justify-content:space-between; align-items:center; gap:24px; }
+    .brand { display:flex; gap:13px; align-items:center; }
+    .mark { width:37px; height:41px; }
+    .brand strong { display:block; font-size:19px; font-weight:500; letter-spacing:6px; }
+    .eyebrow { font-family:monospace; text-transform:uppercase; font-size:12px; line-height:1.6; letter-spacing:2px; color:var(--muted); }
+    .brand .eyebrow { font-size:10px; letter-spacing:2.4px; margin-top:5px; }
+    .heading { position:absolute; top:35px; left:50%; transform:translateX(-50%); text-align:center; }
+    .heading .ticks { font:12px monospace; letter-spacing:10px; color:#8ca49a; margin-top:10px; }
+    .heading .ticks span { color:var(--gold); }
+    .top-right { text-align:right; display:flex; gap:22px; align-items:center; }
+    .live { color:var(--mint); font:12px monospace; letter-spacing:1.6px; }
+    .live::before { content:''; display:inline-block; width:5px; height:5px; border-radius:50%; background:var(--mint); margin-right:8px; box-shadow:0 0 10px #2ee6c577; }
+    .icon-button { pointer-events:auto; border:1px solid var(--line); background:#0b182044; border-radius:50%; width:38px; height:38px; display:grid; place-items:center; }
+    .icon-button svg { width:17px; height:17px; }
+    #mission { position:absolute; top:145px; left:39px; border-left:1px solid var(--gold); padding:0 0 0 17px; }
+    #mission .name { font-size:15px; letter-spacing:.8px; margin:7px 0; }
+    #mission .detail { font:12px monospace; color:var(--muted); }
+    .telemetry { display:flex; gap:27px; font:12px monospace; }
+    .telemetry span { color:var(--muted); display:block; margin-bottom:7px; font-size:10px; letter-spacing:1.3px; }
+    .telemetry b { font-weight:400; color:#e0e7db; }
+    .controls { display:flex; align-items:center; gap:17px; color:#9ab1af; font:12px monospace; }
+    kbd { display:inline-flex; justify-content:center; align-items:center; min-width:22px; height:24px; padding:0 5px; border:1px solid #738a8a60; border-radius:3px; font:11px monospace; color:#d5e4df; margin-right:6px; }
+    #crosshair { position:absolute; left:50%; top:50%; width:5px; height:5px; border:1px solid #e1fff9aa; border-radius:50%; transform:translate(-50%,-50%); transition:all .2s; }
+    #crosshair.active { width:17px; height:17px; border-color:var(--mint); box-shadow:0 0 15px #2ee6c533; }
+    #prompt { position:absolute; left:50%; top:calc(50% + 30px); transform:translateX(-50%); font:13px monospace; letter-spacing:.5px; white-space:nowrap; padding:11px 16px; border:1px solid #8df1d744; background:#08141de6; }
+    #boarding { position:fixed; left:6.5vw; bottom:16vh; max-width:430px; z-index:5; }
+    #boarding::before { content:''; position:absolute; inset:-40px -50px; z-index:-1; background:radial-gradient(ellipse at 20% 50%,#07111bdd,transparent 72%); pointer-events:none; }
+    .chapter { display:flex; align-items:center; gap:12px; font:11px monospace; color:var(--gold); letter-spacing:2.4px; }
+    .chapter::before { content:''; width:32px; height:1px; background:var(--gold); }
+    h1 { font-weight:300; font-size:clamp(40px,4.8vw,76px); line-height:1.06; letter-spacing:-3px; margin:23px 0 20px; }
+    h1 em { font-family:Georgia,serif; font-weight:400; color:#dcc5a2; }
+    #boarding p { color:#b3c2bf; font-size:14px; line-height:1.7; max-width:310px; margin-bottom:25px; }
+    .primary { background:#bce3d4; color:#102125; border:1px solid #e5fff0; padding:16px 25px; font:12px monospace; letter-spacing:1.7px; display:inline-flex; align-items:center; gap:25px; transition:background .2s,box-shadow .2s; }
+    .primary:hover { background:#dcf8ed; box-shadow:0 0 32px #2ee6c522; }
+    .primary:disabled { opacity:.55; cursor:wait; }
+    .primary .key { border:1px solid #17332c55; font-size:10px; padding:3px 6px; letter-spacing:0; }
+    #load-status { margin-top:17px; font:11px monospace; color:#91a9a5; letter-spacing:.5px; }
+    #chart { position:fixed; right:5vw; top:50%; transform:translateY(-50%); width:320px; padding:25px; background:linear-gradient(120deg,#0b1925f5,#09151df5); border:1px solid #c8a46b66; box-shadow:0 25px 100px #0008; z-index:8; }
+    #chart h2 { font-size:28px; font-weight:400; letter-spacing:-.7px; margin:8px 0 10px; }
+    #chart p { font:12px/1.65 monospace; color:var(--muted); }
+    .sector { display:flex; width:100%; text-align:left; gap:14px; align-items:center; background:transparent; padding:16px 10px; border:0; border-top:1px solid var(--line); }
+    .sector:hover,.sector.selected { background:#2ee6c50b; }
+    .sector.selected { box-shadow:inset 2px 0 var(--mint); }
+    .sector i { width:27px; height:27px; border-radius:50%; background:radial-gradient(circle at 30% 25%,#e7e3be,#80b6af 35%,#1b3857 75%); box-shadow:0 0 13px #8fdaca22; flex-shrink:0; }
+    .sector[data-sector="1"] i { background:radial-gradient(circle at 30% 25%,#ffdbaa,#b27863 40%,#3d263d 75%); }
+    .sector[data-sector="2"] i { background:radial-gradient(circle at 30% 25%,#e9dfff,#8c8cc0 40%,#29234e 75%); }
+    .sector b { font-size:14px; font-weight:400; display:block; margin-bottom:6px; }
+    .sector small { font:10px monospace; color:var(--muted); letter-spacing:1px; }
+    .chart-footer { display:flex; justify-content:space-between; align-items:center; margin-top:20px; }
+    .text-button { background:none; border:0; padding:10px 0; font:12px monospace; color:var(--mint); }
+    #toast { position:fixed; bottom:110px; left:50%; transform:translateX(-50%); padding:12px 20px; font:12px monospace; letter-spacing:1px; color:var(--mint); background:#07141ee8; border-bottom:1px solid #8df1d766; pointer-events:none; opacity:0; transition:opacity .3s; z-index:9; }
+    #toast.visible { opacity:1; }
+    #error { position:fixed; z-index:20; inset:30%; background:#101a27; padding:30px; border:1px solid var(--gold); font:14px/1.7 monospace; overflow:auto; }
+    #touch { display:none; position:fixed; bottom:90px; left:25px; z-index:7; grid-template-columns:repeat(3,46px); gap:5px; }
+    #touch button { width:46px; height:46px; border:1px solid #8df1d755; background:#0b1e28aa; border-radius:4px; touch-action:none; }
+    #touch .up { grid-column:2; } #touch .left { grid-column:1; }
+    @media (pointer:coarse) { body.playing #touch { display:grid; } .controls { display:none; } }
+    @media (max-width:800px) { #hud { padding:22px; } .heading,#mission,.top-right .live,.telemetry>div:nth-child(3) { display:none; } .brand strong { font-size:15px; letter-spacing:4px; } #boarding { left:25px; bottom:18vh; } h1 { font-size:48px; } .controls { gap:8px; } .controls .optional { display:none; } #chart { right:20px; width:280px; padding:20px; } #error { inset:15%; } }
+    @media (max-height:600px) { #boarding { bottom:19%; } h1 { font-size:42px; margin:15px 0; } #boarding p { display:none; } #mission { display:none; } #chart { max-height:90vh; overflow:auto; } }
+    @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+        "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/2.4.0/spark.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Aurelia spaceship bridge, an interactive three dimensional environment" tabindex="0"></canvas>
+  <div id="vignette" class="overlay"></div>
+  <div id="hud" class="overlay">
+    <div class="top">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 38 44" fill="none" aria-hidden="true"><path d="M19 3 36 36H2L19 3Z" stroke="#c8a46b"/><path d="m19 14 10 19H9l10-19Z" stroke="#c8a46b" opacity=".5"/><circle cx="19" cy="27" r="3" fill="#8df1d7"/></svg>
+        <div><strong>AURELIA</strong><div class="eyebrow">Deep space exploration vessel</div></div>
+      </div>
+      <div class="heading"><div class="eyebrow">Navigation deck · <span id="bearing">000</span>°</div><div class="ticks">┊ · ┊ · <span>▽</span> · ┊ · ┊</div></div>
+      <div class="top-right"><div class="live" id="flight-state">ORBIT STABLE</div><button id="mute" class="icon-button" aria-label="Unmute sound (M)" title="Sound · M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path id="sound-waves" d="m16 9 6 6m0-6-6 6"/></svg></button></div>
+    </div>
+    <div id="mission"><div class="eyebrow">Current destination</div><div class="name" id="destination">Nereid · The quiet frontier</div><div class="detail" id="coordinates">SECTOR 07 / 128.04 · −32.61</div></div>
+    <div id="crosshair" hidden></div><div id="prompt" hidden></div>
+    <div class="bottom">
+      <div class="telemetry"><div><span>PROPULSION</span><b id="speed">0.024 c</b></div><div><span>HULL INTEGRITY</span><b>100<span style="display:inline;color:#7f9493"> %</span></b></div><div><span>BRIDGE LIGHTING</span><b id="mood">Cruise</b></div></div>
+      <div class="controls"><span><kbd>WASD</kbd>Move</span><span class="optional"><kbd>SHIFT</kbd>Sprint</span><span><kbd>E</kbd>Interact</span><span class="optional"><kbd>M</kbd>Sound</span><span><kbd>ESC</kbd>Release</span></div>
+    </div>
+  </div>
+  <section id="boarding" aria-label="Enter the bridge">
+    <div class="chapter">EXPEDITION 004 / THE OUTER REACH</div>
+    <h1>Beyond the<br><em>familiar.</em></h1>
+    <p>Your ship. An uncharted horizon.<br>Step onto the bridge and find your next world.</p>
+    <button class="primary" id="start" disabled><span id="start-label">INITIALISING BRIDGE</span><span class="key">↵</span></button>
+    <div id="load-status" role="status">Building a universe from light…</div>
+  </section>
+  <aside id="chart" hidden aria-label="Navigation star chart">
+    <div class="eyebrow">Navigation / Sector atlas</div><h2>Choose a horizon.</h2><p>Three signals in the outer reach.<br>Select a sector to recalibrate the viewport.</p>
+    <button class="sector selected" data-sector="0"><i></i><span><b>Nereid</b><small>07 · OCEAN WORLD · 4.2 LY</small></span></button>
+    <button class="sector" data-sector="1"><i></i><span><b>Vesper</b><small>12 · AMBER GIANT · 8.7 LY</small></span></button>
+    <button class="sector" data-sector="2"><i></i><span><b>Isolde</b><small>19 · VIOLET DRIFT · 12.3 LY</small></span></button>
+    <div class="chart-footer"><button id="close-chart" class="text-button">[E] Return to bridge</button><span class="eyebrow">1 / 2 / 3</span></div>
+  </aside>
+  <div id="toast" role="status"></div>
+  <div id="touch" aria-label="Movement controls"><button class="up" data-key="KeyW" aria-label="Move forward">W</button><button class="left" data-key="KeyA" aria-label="Move left">A</button><button data-key="KeyS" aria-label="Move backward">S</button><button data-key="KeyD" aria-label="Move right">D</button><button data-key="KeyE" aria-label="Interact">E</button></div>
+  <div id="error" hidden role="alert"></div>
+  <script>
+    // Dependencies need a connection (or a warm browser cache); all artwork/audio is generated locally.
+    window.bridgeErrors = [];
+    function reportFailure(message) {
+      window.bridgeErrors.push(String(message));
+      const panel = document.getElementById('error');
+      panel.hidden = false;
+      panel.textContent = 'Bridge initialisation interrupted. Use a WebGL 2 capable browser and allow the Three.js and Spark library imports. ' + message;
+    }
+    window.addEventListener('error', e => reportFailure(e.message || 'A required library could not load.'));
+    window.addEventListener('unhandledrejection', e => reportFailure(e.reason?.message || e.reason));
+    window.bridgeLoadingTimer = setTimeout(() => {
+      if (!window.bridgeReady) document.getElementById('load-status').textContent = 'Still loading libraries. Check access to cdn.jsdelivr.net and sparkjs.dev.';
+    }, 16000);
+  </script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // ── Deterministic procedural assets and scene utilities ──────────────────────
+    const $ = id => document.getElementById(id);
+    const TAU = Math.PI * 2;
+    const clamp = THREE.MathUtils.clamp;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const coarsePointer = matchMedia('(pointer: coarse)').matches;
+    let seed = 24007;
+    function random() { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; }
+    function canvasTexture(width, height, draw, color = true) {
+      const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext('2d'); draw(ctx, width, height);
+      const texture = new THREE.CanvasTexture(canvas);
+      if (color) texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      return texture;
+    }
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#030710');
+    const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .06, 650);
+    camera.rotation.order = 'YXZ';
+    const renderer = new THREE.WebGLRenderer({ canvas:$('scene'), antialias:false, powerPreference:'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envRoom = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(envRoom, .04);
+    scene.environment = envTarget.texture;
+    scene.environmentIntensity = .2;
+    envRoom.dispose(); pmrem.dispose();
+    const spark = new SparkRenderer({ renderer, maxStdDev:2.5, minAlpha:.008, maxPixelRadius:160 });
+    scene.add(spark);
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    // HDR emission is the bloom selector: hull/paint stay below the threshold.
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .29, .3, 1.05);
+    composer.addPass(bloom); composer.addPass(new OutputPass());
+
+    const brushedNormal = canvasTexture(256, 256, (ctx,w,h) => {
+      ctx.fillStyle = '#8080ff'; ctx.fillRect(0,0,w,h);
+      for (let i=0;i<2200;i++) { const n=Math.floor(random()*26+115); ctx.strokeStyle=`rgb(${n},128,253)`; ctx.globalAlpha=.34; ctx.beginPath(); const y=random()*h; ctx.moveTo(0,y); ctx.lineTo(w,y+.3); ctx.stroke(); }
+    }, false);
+    const brushedRoughness = canvasTexture(256, 256, (ctx,w,h) => {
+      ctx.fillStyle='#9a9a9a'; ctx.fillRect(0,0,w,h);
+      for(let i=0;i<1800;i++){ const n=110+Math.floor(random()*85); ctx.strokeStyle=`rgb(${n},${n},${n})`; ctx.beginPath(); const y=random()*h; ctx.moveTo(random()*60,y);ctx.lineTo(w,y);ctx.stroke(); }
+    }, false);
+    for(const texture of [brushedNormal, brushedRoughness]){ texture.wrapS=texture.wrapT=THREE.RepeatWrapping; texture.repeat.set(2,2); }
+    const metal = (color, roughness=.48, metalness=.7) => new THREE.MeshStandardMaterial({color,metalness,roughness,normalMap:brushedNormal,normalScale:new THREE.Vector2(.17,.17),roughnessMap:brushedRoughness});
+    const hull=metal('#0E1522',.68,.58), panel=metal('#1A2436',.63,.64), edge=metal('#32404d',.48,.72), brass=metal('#C8A46B',.3,.88), dark=metal('#080f19',.8,.35);
+    const mint = new THREE.MeshStandardMaterial({color:'#2EE6C5',emissive:'#2EE6C5',emissiveIntensity:3.3,roughness:.3,metalness:.1});
+    const amber = new THREE.MeshStandardMaterial({color:'#FF9442',emissive:'#FF9442',emissiveIntensity:3,roughness:.35});
+    const whiteGlow = new THREE.MeshBasicMaterial({color:new THREE.Color(2,2.25,2.05),toneMapped:false});
+    const colliders=[];
+    function mesh(geometry, material, x=0,y=0,z=0, parent=scene){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;}
+    function box(w,h,d,x,y,z,material=panel,parent=scene){return mesh(new THREE.BoxGeometry(w,h,d),material,x,y,z,parent);}
+    function cylinder(rt,rb,h,x,y,z,material=panel,parent=scene,n=48){return mesh(new THREE.CylinderGeometry(rt,rb,h,n),material,x,y,z,parent);}
+    function tube(points,radius,material,parent=scene,closed=false){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)),closed);return mesh(new THREE.TubeGeometry(curve,Math.max(24,points.length*10),radius,6,closed),material,0,0,0,parent);}
+    function ring(radius, thickness, x,y,z,material,parent=scene){const m=mesh(new THREE.TorusGeometry(radius,thickness,6,100),material,x,y,z,parent);m.rotation.x=Math.PI/2;return m;}
+    function collider(x,z,w,d,angle=0){colliders.push({x,z,hx:w/2,hz:d/2,angle});}
+    function label(text,w,h,x,y,z,color='#c8a46b',parent=scene){const texture=canvasTexture(1024,128,(c,W,H)=>{c.fillStyle=color;c.font='42px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText(text,W/2,H/2);});return mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide}),x,y,z,parent);}
+
+    // ── A complete 10 × 14 m pressure hull and stepped deck ─────────────────────
+    box(10.4,.35,14.4,0,-.25,0,hull);
+    // Raised rear deck, two descending treads, and slightly raised navigation deck.
+    box(10,.62,2.7,0,.25,5.65,panel);
+    box(10,.42,.55,0,.15,4.025,panel);
+    box(10,.22,.55,0,.05,3.475,panel);
+    box(10,.28,3.05,0,.04,-5.475,panel);
+    box(10,.14,.45,0,-.01,-3.725,panel);
+    function floorHeight(z){return z>4.3?.56:z>3.75?.36:z>3.2?.16:z< -3.95?.18:z< -3.5?.06:-.075;}
+    for(let z=-6.45;z<7;z+=1.03)for(let x=-4.5;x<5;x+=1){
+      const y=floorHeight(z)+.009;
+      box(.965,.016,.985,x,y,z,((Math.round(x*2)+Math.round(z*3))%3===0)?hull:panel);
+      if(Math.abs(x)>2.5){box(.32,.01,.014,x,y+.013,z+.3,edge);}
+    }
+    for(const x of [-4.55,-2.0,2.0,4.55]){
+      for(const [z,length] of [[5.7,2.4],[4.02,.5],[3.47,.5],[-.15,6.1],[-5.45,2.9]]){
+        box(.035,.022,length,x,floorHeight(z)+.035,z,brass);
+      }
+    }
+    for(const z of [4.31,3.76,3.21,-3.51,-3.96]){
+      const y=floorHeight(z+.015)+.025;
+      for(const x of [-3.2,0,3.2]){box(x===0?2.7:2.8,.026,.035,x,y,z,x===0?mint:amber);}
+    }
+    for(const side of [-1,1]){
+      box(.32,3.45,13.7,side*5.08,1.54,.15,hull);
+      box(.22,.8,13.7,side*4.83,.45,.15,panel);
+      box(.035,.028,13.2,side*4.67,.86,.2,amber);
+      for(let z=-5.5;z<6.8;z+=1.75){
+        box(.12,1.7,1.53,side*4.86,2.05,z,panel);
+        box(.06,.035,1.32,side*4.76,2.8,z,brass);
+        for(let k=0;k<6;k++)box(.08,.035,.42,side*4.68,.37+k*.06,z,dark);
+        const s=box(.085,.035,1,side*4.68,1.12,z,mint); s.material=mint;
+      }
+      // Sloping shoulder panels close the curved roof to the side walls.
+      const slope=box(2.8,.2,12.0,side*4.0,3.8,1.1,hull);slope.rotation.z=-side*.66;
+      box(1.0,.12,11.5,side*2.8,4.5,1.35,panel);
+      for(const dx of [0,.16,.32])tube([[side*(3.1+dx),4.35,-4.1],[side*(2.9+dx),4.63,0],[side*(3.1+dx),4.42,6.8]],.035,dx===0?brass:dark);
+    }
+    box(5.8,.2,11.6,0,4.8,1.3,hull);
+    // Close the tapered bow roof between the rectangular cabin and curved canopy.
+    const bowVertices=[];
+    for(let i=0;i<20;i++){
+      const x0=-5+i*.5,x1=x0+.5;
+      const roofY=x=>Math.abs(x)<2.9?4.7:4.7-(Math.abs(x)-2.9)*.77;
+      const a=[x0,4.43-Math.abs(x0)*.075,-7+1.05*(x0/5)**2];
+      const b=[x1,4.43-Math.abs(x1)*.075,-7+1.05*(x1/5)**2];
+      const c=[x1,roofY(x1),-4.55],d=[x0,roofY(x0),-4.55];
+      bowVertices.push(...a,...c,...b,...a,...d,...c);
+    }
+    const bowRoof=new THREE.BufferGeometry();bowRoof.setAttribute('position',new THREE.Float32BufferAttribute(bowVertices,3));bowRoof.computeVertexNormals();
+    const bowMaterial=hull.clone();bowMaterial.side=THREE.DoubleSide;mesh(bowRoof,bowMaterial);
+    for(const z of [-4.6,-1.8,1.3,4.45,6.85]){
+      const points=[[-4.85,.08,z],[-4.8,2.0,z],[-4.22,3.45,z],[-2.8,4.48,z],[0,4.69,z],[2.8,4.48,z],[4.22,3.45,z],[4.8,2,z],[4.85,.08,z]];
+      tube(points,.17,panel);
+      tube(points.map(([x,y,zz])=>[x*.98,y-.055,zz+.13]),.032,brass);
+      tube(points.slice(2,7).map(([x,y,zz])=>[x*.99,y-.14,zz-.05]),.013,z===-4.6?mint:amber);
+      for(const side of [-1,1]){box(.25,.55,.36,side*4.68,1.45,z,edge);box(.025,.28,.38,side*4.52,1.45,z,brass);}
+    }
+    for(const z of [-2.7,.5,3.7,6]){
+      box(1.2,.09,.6,0,4.64,z,edge);
+      box(.75,.018,.06,0,4.578,z,whiteGlow);
+      for(const x of [-.4,.4])box(.025,.05,.4,x,4.57,z,brass);
+    }
+    // Rear airlock: closed pressure wall, layered door leaves and illuminated chevrons.
+    box(10,4.8,.3,0,2.24,7.08,hull);
+    box(3.4,3.7,.32,0,2.22,6.85,brass);
+    box(3.22,3.55,.38,0,2.22,6.63,dark);
+    for(const side of [-1,1]){
+      box(1.49,3.3,.18,side*.77,2.24,6.38,panel);
+      box(.018,2.85,.025,side*.07,2.24,6.27,mint);
+      for(let j=0;j<3;j++){const chev=box(.5,.035,.035,side*.43,1.75+j*.19,6.27,amber);chev.rotation.z=side*.36;}
+      box(.6,1.1,.22,side*2.4,2.12,6.7,panel);
+      label(side===1?'PRESSURE 1.00':'ACCESS SEALED',.65,.1,side*2.4,2.5,6.56,'#8df1d7').rotation.y=Math.PI;
+    }
+    label('A U R E L I A   /   0 0 4',2.3,.24,0,4.17,6.45).rotation.y=Math.PI;
+    label('AIRLOCK   •   SEALED',1.5,.16,0,3.5,6.25,'#8df1d7').rotation.y=Math.PI;
+
+    // Curved panoramic canopy: independently framed glass panes with subtle reflection marks.
+    const glass=new THREE.MeshPhysicalMaterial({color:'#6e9dbe',metalness:.12,roughness:.08,transparent:true,opacity:.045,side:THREE.DoubleSide,depthWrite:false});
+    function canopyPoint(x,y){return [x,y,-7+1.05*(x/5)**2];}
+    for(let p=0;p<6;p++){
+      const x0=-5+p*10/6,x1=-5+(p+1)*10/6;
+      const corners=[canopyPoint(x0,.95),canopyPoint(x1,.95),canopyPoint(x1,4.45-Math.abs(x1)*.075),canopyPoint(x0,4.45-Math.abs(x0)*.075)];
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute([...corners[0],...corners[1],...corners[2],...corners[0],...corners[2],...corners[3]],3));geo.computeVertexNormals();mesh(geo,glass);
+      tube([corners[0],corners[3]],p===0?.12:.065,p===0?panel:edge);
+      if(p===5)tube([corners[1],corners[2]],.12,panel);
+    }
+    for(const y of [.92,4.43]){const pts=[];for(let i=0;i<=12;i++){const x=-5+i*10/12;pts.push(canopyPoint(x,y===.92?y:y-Math.abs(x)*.075));}tube(pts,.15,panel);tube(pts.map(([x,yy,z])=>[x,yy+.04,z+.12]),.022,brass);}
+    box(9.9,.92,.38,0,.39,-6.8,hull);
+    const reflectionMat=new THREE.LineBasicMaterial({color:'#8fcab9',transparent:true,opacity:.075});
+    for(const side of [-1,1])for(let i=0;i<3;i++){const points=[new THREE.Vector3(side*(2.7+i*.15),3.62,-6.55),new THREE.Vector3(side*(3.5+i*.15),3.78,-6.35)];scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),reflectionMat));}
+    label('N E R E I D   /   O R B I T A L   A P P R O A C H',3.5,.14,0,4.13,-6.78,'#c8a46b');
+
+    // ── Physical consoles and animated curved CanvasTexture displays ────────────
+    const screens=[];
+    function curvedPanel(width,height,material,bend=.15){
+      const geo=new THREE.PlaneGeometry(width,height,36,8);const pos=geo.attributes.position;
+      for(let i=0;i<pos.count;i++){const x=pos.getX(i);pos.setZ(i,bend*(x/(width*.5))**2);}geo.computeVertexNormals();return new THREE.Mesh(geo,material);
+    }
+    function addScreen(kind,width,height,x,y,z,parent){
+      const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
+      const ctx=canvas.getContext('2d');const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+      const material=new THREE.MeshBasicMaterial({map:texture,color:new THREE.Color(1.45,1.65,1.6),side:THREE.DoubleSide,transparent:true,opacity:.93,toneMapped:false});
+      const screen=curvedPanel(width,height,material,.11);screen.position.set(x,y,z);screen.rotation.x=-.23;parent.add(screen);
+      screens.push({kind,ctx,texture});
+      return screen;
+    }
+    const nav=new THREE.Group();nav.position.set(0,.18,-4.72);scene.add(nav);
+    cylinder(.95,1.1,.2,0,.12,0,brass,nav);
+    cylinder(.83,.97,.75,0,.55,0,panel,nav);
+    cylinder(1.05,.83,.15,0,.98,0,edge,nav);
+    cylinder(.88,.88,.05,0,1.07,0,dark,nav);
+    ring(.93,.025,0,1.08,0,mint,nav);ring(.71,.012,0,1.09,0,brass,nav);
+    for(let i=0;i<12;i++){const a=i*TAU/12;box(.045,.56,.09,Math.sin(a)*.85,.56,Math.cos(a)*.85,brass,nav).rotation.y=a;}
+    addScreen('nav',1.7,.49,0,1.07,.86,nav).rotation.x=-.63;
+    collider(0,-4.72,2.2,2.2);
+    label('01 / CELESTIAL NAVIGATION',1.7,.15,0,.75,1.05,'#c8a46b',nav);
+    const mapRoot=new THREE.Group();mapRoot.position.set(0,2.18,-4.72);mapRoot.rotation.x=.17;scene.add(mapRoot);
+    ring(.96,.006,0,-.16,0,mint,mapRoot);ring(1.18,.004,0,-.17,0,brass,mapRoot);
+    const orbit=ring(.76,.004,0,0,0,mint,mapRoot);orbit.rotation.set(.42,0,.64);
+    mesh(new THREE.SphereGeometry(.075,20,16),whiteGlow,0,0,0,mapRoot);
+    const beamMaterial=new THREE.MeshBasicMaterial({color:'#2ee6c5',transparent:true,opacity:.035,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
+    cylinder(1,.15,1.03,0,1.65,-4.72,beamMaterial);
+    const mapNodes=[];
+    for(let i=0;i<3;i++){const a=i*2.1+.6;const node=mesh(new THREE.SphereGeometry(.045,16,12),i===0?whiteGlow:mint,Math.cos(a)*.82,.04,Math.sin(a)*.82,mapRoot);mapNodes.push(node);}
+    const stationGroups=[];
+    for(const side of [-1,1]){
+      const group=new THREE.Group();group.position.set(side*3.55,0,-1.55);group.rotation.y=-side*.67;scene.add(group);stationGroups.push(group);
+      box(1.9,.14,1.05,0,.15,0,brass,group);
+      box(1.65,.84,.85,0,.6,-.05,panel,group);
+      const cap=box(2.05,.18,1.05,0,1.08,0,edge,group);cap.rotation.x=-.12;
+      box(1.82,.025,.025,0,1.19,.52,mint,group);
+      for(const x of [-.82,.82])box(.04,.76,.04,x,.66,.43,brass,group);
+      addScreen(side===-1?'systems':'comms',2.1,.9,0,1.83,-.25,group);
+      addScreen('keys',1.6,.35,0,1.18,.25,group).rotation.x=-1.08;
+      for(const x of [-.88,.88]){box(.025,.95,.03,x,1.79,-.28,brass,group);box(.06,.09,.07,x,1.29,-.28,amber,group);}
+      label(side===-1?'02 / PROPULSION':'03 / TACTICAL & COMMS',1.6,.15,0,.82,.49,'#c8a46b',group);
+      collider(side*3.55,-1.55,2.35,1.9,group.rotation.y);
+      const reactor=cylinder(.22,.22,1.35,side*4.48,1.65,-3,glass);
+      cylinder(.08,.08,1.22,side*4.48,1.65,-3,side===-1?mint:amber);
+      for(let j=0;j<5;j++)ring(.27,.02,side*4.48,1.06+j*.3,-3,brass);
+    }
+    // Two low command seats keep the centre aisle and side routes open.
+    for(const side of [-1,1]){
+      const chair=new THREE.Group();chair.position.set(side*2.65,0,1.05);chair.rotation.y=-side*.1;scene.add(chair);
+      cylinder(.38,.5,.12,0,.03,0,brass,chair);cylinder(.1,.12,.4,0,.25,0,edge,chair);
+      box(.78,.2,.85,0,.53,0,dark,chair);const back=box(.79,1.05,.17,0,1.05,.36,panel,chair);back.rotation.x=-.13;
+      box(.54,.17,.2,0,1.6,.43,dark,chair);
+      for(const x of [-.46,.46]){box(.12,.12,.73,x,.82,0,edge,chair);box(.017,.55,.025,x,1.06,.4,brass,chair);}
+      collider(side*2.65,1.05,1.13,1.15,-side*.1);
+    }
+    // Small circular recess anchors the open walking area.
+    ring(1.25,.017,0,-.046,.2,brass);ring(1.32,.005,0,-.042,.2,mint);
+
+    const hemi=new THREE.HemisphereLight('#92b3d2','#40372d',1.0);scene.add(hemi);
+    const sun=new THREE.DirectionalLight('#c3deeb',1.35);sun.position.set(-6,8,-15);scene.add(sun);
+    const bounce=new THREE.DirectionalLight('#3B4CCA',1.0);bounce.position.set(4,2,6);scene.add(bounce);
+    const accentLights=[];
+    for(const [x,y,z,power,color] of [[0,3.4,-4,19,'#2EE6C5'],[-3,2.6,-1,13,'#2EE6C5'],[3,2.6,-1,13,'#2EE6C5'],[0,3.6,3.7,25,'#FFB977'],[0,3.6,0,23,'#acc7df']]){const light=new THREE.PointLight(color,power,9,2);light.position.set(x,y,z);scene.add(light);if(z<0)accentLights.push(light);}
+
+    // ── Planet, rings, crisp stars, and procedural Gaussian volumes ──────────────
+    const planetTexture=canvasTexture(1024,512,(c,w,h)=>{
+      const data=c.createImageData(w,h);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const u=x/w*TAU,v=y/h;
+        const swirl=Math.sin(u*3+Math.sin(v*24)*1.8)*.022+Math.sin(u*7+v*16)*.008;
+        const band=Math.sin((v+swirl)*75)+Math.sin((v+swirl)*193)*.24;
+        const cloud=Math.sin(u*8+v*55)*Math.cos(u*13-v*31)*.12+random()*.1;
+        const t=clamp(.5+band*.23+cloud,0,1);
+        const a=[36,75,85],b=[191,207,176];const off=(y*w+x)*4;
+        for(let k=0;k<3;k++)data.data[off+k]=a[k]+(b[k]-a[k])*t;
+        data.data[off+3]=255;
+      }c.putImageData(data,0,0);
+    });
+    const planetGroup=new THREE.Group();planetGroup.position.set(13,9,-72);scene.add(planetGroup);
+    const planetMaterial=new THREE.MeshStandardMaterial({map:planetTexture,color:'#b9ded1',roughness:.95,metalness:0});
+    const planet=mesh(new THREE.SphereGeometry(16.5,96,64),planetMaterial,0,0,0,planetGroup);planet.rotation.z=-.18;
+    const atmosphereMaterial=new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{tint:{value:new THREE.Color('#5fd6df')}},vertexShader:'varying vec3 vNormal; varying vec3 vView; void main(){ vec4 p=modelViewMatrix*vec4(position,1.0); vNormal=normalize(normalMatrix*normal); vView=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',fragmentShader:'varying vec3 vNormal; varying vec3 vView; uniform vec3 tint; void main(){float rim=pow(1.0-abs(dot(normalize(vNormal),normalize(vView))),3.7);gl_FragColor=vec4(tint*rim*.75,rim*.5);}' });
+    mesh(new THREE.SphereGeometry(16.85,64,48),atmosphereMaterial,0,0,0,planetGroup);
+    const ringTexture=canvasTexture(1024,4,(c,w,h)=>{
+      for(let x=0;x<w;x++){const p=x/w;const grain=.55+random()*.45;const opacity=Math.sin(p*Math.PI)**.45*(.25+Math.sin(p*185)**2*.35)*grain;const gap=p>.47&&p<.51?.08:1;c.fillStyle=`rgba(${160+Math.floor(grain*60)},${151+Math.floor(grain*50)},${122+Math.floor(grain*40)},${opacity*gap})`;c.fillRect(x,0,1,h);}
+    });
+    const ringGeometry=new THREE.RingGeometry(20.5,32,192,5);const rp=ringGeometry.attributes.position,ruv=ringGeometry.attributes.uv;
+    for(let i=0;i<rp.count;i++)ruv.setXY(i,(Math.hypot(rp.getX(i),rp.getY(i))-20.5)/11.5,.5);
+    const planetRing=mesh(ringGeometry,new THREE.MeshBasicMaterial({map:ringTexture,color:'#c8bb9b',side:THREE.DoubleSide,transparent:true,opacity:.8,depthWrite:false}),0,0,0,planetGroup);planetRing.rotation.set(.9,-.15,-.32);
+    const starCount=2300,starPositions=new Float32Array(starCount*3),starColors=new Float32Array(starCount*3),streakPositions=new Float32Array(starCount*6);
+    for(let i=0;i<starCount;i++){const j=i*3;starPositions[j]=(random()-.5)*500;starPositions[j+1]=(random()-.5)*290;starPositions[j+2]=-38-random()*370;const a=.45+random()*.55;starColors[j]=a*.83;starColors[j+1]=a*.94;starColors[j+2]=a;}
+    const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.BufferAttribute(starPositions,3));starGeo.setAttribute('color',new THREE.BufferAttribute(starColors,3));
+    scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({size:.32,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:.95,toneMapped:false})));
+    const streakGeo=new THREE.BufferGeometry();streakGeo.setAttribute('position',new THREE.BufferAttribute(streakPositions,3));
+    const streakMaterial=new THREE.LineBasicMaterial({color:'#91e7e1',transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});scene.add(new THREE.LineSegments(streakGeo,streakMaterial));
+    const quaternion=new THREE.Quaternion();
+    const nebula=new SplatMesh({constructSplats:splats=>{
+      const center=new THREE.Vector3(),scales=new THREE.Vector3();
+      const colors=['#253b7a','#334881','#266d76','#744b64','#bd8161'].map(c=>new THREE.Color(c));
+      for(let i=0;i<1700;i++){const a=random()*TAU,r=25+random()*85;center.set(Math.cos(a)*r,Math.sin(a*1.6)*21+(random()-.5)*26,-150+(random()-.5)*45);scales.set(3+random()*7,1.3+random()*3.6,2+random()*4);quaternion.setFromEuler(new THREE.Euler(0,0,a));splats.pushSplat(center,scales,quaternion,.035+random()*.065,colors[i%5]);}
+    }});scene.add(nebula);
+    const ringDust=new SplatMesh({constructSplats:splats=>{
+      const center=new THREE.Vector3(),scales=new THREE.Vector3();const color=new THREE.Color('#c5bd9d');
+      for(let i=0;i<1000;i++){const a=random()*TAU,r=21+random()*11;center.set(Math.cos(a)*r,Math.sin(a)*r,(random()-.5)*.25);scales.setScalar(.12+random()*.32);splats.pushSplat(center,scales,new THREE.Quaternion(),.035+random()*.08,color);}
+    }});ringDust.rotation.copy(planetRing.rotation);planetGroup.add(ringDust);
+    const galaxy=new SplatMesh({constructSplats:splats=>{
+      const center=new THREE.Vector3(),scales=new THREE.Vector3(),q=new THREE.Quaternion();
+      const color=new THREE.Color();
+      for(let i=0;i<2200;i++){const r=random()**.65*.89,a=(i%4)*TAU/4+r*6+(random()-.5)*.65;center.set(Math.cos(a)*r,(random()-.5)*.11*(1-r),Math.sin(a)*r);scales.setScalar(.003+random()*.009);color.set(i%11===0?'#ffe3a3':i%4===0?'#b4ffea':'#2EE6C5');splats.pushSplat(center,scales,q,.4+random()*.5,color);}
+      for(let i=0;i<80;i++){center.set((random()-.5)*.16,(random()-.5)*.09,(random()-.5)*.16);scales.setScalar(.018);splats.pushSplat(center,scales,q,.16,new THREE.Color('#c8fff0'));}
+    }});mapRoot.add(galaxy);
+    const motes=new SplatMesh({constructSplats:splats=>{
+      const q=new THREE.Quaternion();for(let i=0;i<160;i++){const scale=.006+random()*.012;splats.pushSplat(new THREE.Vector3((random()-.5)*8,.3+random()*3.6,(random()-.5)*11),new THREE.Vector3(scale,scale,scale),q,.1+random()*.23,new THREE.Color(i%3===0?'#e5b77a':'#7baea9'));}
+      for(let i=0;i<65;i++){splats.pushSplat(new THREE.Vector3((i%2===0?-1:1)*(4.1+random()*.4),.22+random()*.18,-5+random()*10),new THREE.Vector3(.1+random()*.15,.035,.17),q,.025,new THREE.Color('#3d8a95'));}
+    }});scene.add(motes);
+
+    // ── Runtime state and a procedural, gesture-initiated soundscape ─────────────
+    const sectors=[
+      {name:'Nereid',subtitle:'The quiet frontier',coords:'SECTOR 07 / 128.04 · −32.61',planet:'#b9ded1',nebula:'#a0d6ed',atmosphere:'#5fd6df'},
+      {name:'Vesper',subtitle:'Beyond the amber veil',coords:'SECTOR 12 / 204.88 · +16.20',planet:'#ffb987',nebula:'#ef9b91',atmosphere:'#ffad72'},
+      {name:'Isolde',subtitle:'Signals in the violet drift',coords:'SECTOR 19 / 316.72 · −08.44',planet:'#b4acfa',nebula:'#aaa2ff',atmosphere:'#a99dff'}
+    ];
+    const moods=[
+      {name:'Cruise',full:'Cruise · Teal & Brass',primary:'#2EE6C5',secondary:'#FF9442',bounce:'#3B4CCA',ambient:1},
+      {name:'Stealth',full:'Stealth · Deep Indigo & Amber',primary:'#6378e8',secondary:'#ffa957',bounce:'#3447ca',ambient:.48},
+      {name:'Alert',full:'Alert · Crimson & Gold',primary:'#ff4f55',secondary:'#eec06d',bounce:'#853969',ambient:.8}
+    ];
+    let mode='menu',yaw=0,pitch=-.035,walkTime=0,nearStation=null,moodIndex=0,sectorIndex=0;
+    let warpEnabled=false,warpAmount=0,muted=true,audio=null,ready=false,fallbackLook=false;
+    let lastTime=performance.now()/1000,lastScreenTime=0,elapsed=0,toastTimer;
+    const player=new THREE.Vector3(0,floorHeight(4.9)+1.7,4.9);
+    const velocity=new THREE.Vector3(),keys=new Set();
+    camera.position.copy(player);camera.rotation.set(pitch,yaw,0);
+    const savedView={position:new THREE.Vector3(),quaternion:new THREE.Quaternion()};
+    const inspectionPosition=new THREE.Vector3(0,2.7,-2.5);
+    const inspectionCamera=new THREE.PerspectiveCamera();inspectionCamera.position.copy(inspectionPosition);inspectionCamera.lookAt(0,2.18,-4.72);
+    const direction=new THREE.Vector3(),toward=new THREE.Vector3();
+    const stations=[
+      {id:'nav',position:new THREE.Vector3(0,2.1,-4.72),range:3.25,prompt:'Open Star Chart'},
+      {id:'warp',position:new THREE.Vector3(-3.55,1.8,-1.55),range:2.8,prompt:'Engage Warp / Cruise Mode'},
+      {id:'mood',position:new THREE.Vector3(3.55,1.8,-1.55),range:2.8,prompt:'Cycle Bridge Lighting Mood'}
+    ];
+    function notify(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),3200);}
+    function setMute(value){muted=value;if(audio)audio.master.gain.setTargetAtTime(muted?0:.65,audio.ctx.currentTime,.12);$('mute').setAttribute('aria-label',`${muted?'Unmute':'Mute'} sound (M)`);$('mute').title=`${muted?'Unmute':'Mute'} · M`;$('sound-waves').setAttribute('d',muted?'m16 9 6 6m0-6-6 6':'M15 8c3 2 3 6 0 8m3-11c5 3 5 11 0 14');}
+    async function initAudio(){
+      if(audio){if(audio.ctx.state==='suspended')await audio.ctx.resume();return;}
+      const AudioContext=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContext){notify('Audio is unavailable in this browser.');return;}
+      try{
+        const ctx=new AudioContext();
+        const master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+        const engineFilter=ctx.createBiquadFilter();engineFilter.type='lowpass';engineFilter.frequency.value=170;engineFilter.Q.value=.6;engineFilter.connect(master);
+        const oscillators=[];
+        for(const [frequency,type,level,detune] of [[42,'sine',.12,-3],[63,'triangle',.038,4],[84,'sine',.025,1]]){
+          const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.value=frequency;osc.detune.value=detune;gain.gain.value=level;osc.connect(gain);gain.connect(engineFilter);osc.start();oscillators.push({osc,frequency});
+        }
+        const lfo=ctx.createOscillator(),lfoGain=ctx.createGain();lfo.frequency.value=.17;lfoGain.gain.value=25;lfo.connect(lfoGain);lfoGain.connect(engineFilter.frequency);lfo.start();
+        // Paul Kellet-style pink-noise filter, generated once into a looping buffer.
+        const buffer=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate),data=buffer.getChannelData(0);
+        let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+        for(let i=0;i<data.length;i++){const white=random()*2-1;b0=.99886*b0+white*.0555179;b1=.99332*b1+white*.0750759;b2=.969*b2+white*.153852;b3=.8665*b3+white*.3104856;b4=.55*b4+white*.5329522;b5=-.7616*b5-white*.016898;data[i]=(b0+b1+b2+b3+b4+b5+b6+white*.5362)*.11;b6=white*.115926;}
+        const noise=ctx.createBufferSource();noise.buffer=buffer;noise.loop=true;
+        const airFilter=ctx.createBiquadFilter();airFilter.type='bandpass';airFilter.frequency.value=420;airFilter.Q.value=.6;
+        const airGain=ctx.createGain();airGain.gain.value=.045;noise.connect(airFilter);airFilter.connect(airGain);airGain.connect(master);noise.start();
+        audio={ctx,master,engineFilter,oscillators,noise,lfo,airGain};await ctx.resume();setMute(false);
+      }catch(error){console.warn('Audio unavailable:',error);notify('Audio unavailable; exploration is ready.');}
+    }
+    function chime(kind='activate'){
+      if(!audio||muted)return;const {ctx,master}=audio;const now=ctx.currentTime;
+      const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.connect(gain);gain.connect(master);
+      const hover=kind==='hover';osc.frequency.setValueAtTime(hover?620:440,now);osc.frequency.exponentialRampToValueAtTime(hover?820:880,now+.11);
+      gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(hover?.012:.045,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+.3);osc.start(now);osc.stop(now+.32);
+    }
+    function spool(){
+      if(!audio||muted)return;const {ctx,master}=audio;const now=ctx.currentTime;
+      const osc=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();osc.type='sawtooth';filter.type='lowpass';filter.Q.value=3;
+      osc.frequency.setValueAtTime(warpEnabled?48:230,now);osc.frequency.exponentialRampToValueAtTime(warpEnabled?230:42,now+2.3);
+      filter.frequency.setValueAtTime(warpEnabled?130:1600,now);filter.frequency.exponentialRampToValueAtTime(warpEnabled?1600:100,now+2.2);
+      gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.035,now+.35);gain.gain.exponentialRampToValueAtTime(.0001,now+2.8);
+      osc.connect(filter);filter.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+3);
+    }
+    function toggleWarp(){warpEnabled=!warpEnabled;spool();chime();notify(warpEnabled?'WARP DRIVE / SPOOLING UP':'CRUISE DRIVE / ORBIT RESTORED');$('flight-state').textContent=warpEnabled?'WARP TRANSIT':'ORBIT STABLE';}
+    function cycleMood(){moodIndex=(moodIndex+1)%moods.length;const mood=moods[moodIndex];$('mood').textContent=mood.name;notify(`LIGHTING / ${mood.full.toUpperCase()}`);chime();}
+    function selectSector(index){
+      sectorIndex=index;const sector=sectors[index];$('destination').textContent=`${sector.name} · ${sector.subtitle}`;$('coordinates').textContent=sector.coords;
+      document.querySelectorAll('.sector').forEach((button,i)=>{button.classList.toggle('selected',i===index);button.setAttribute('aria-pressed',String(i===index));});
+      mapNodes.forEach((node,i)=>node.scale.setScalar(i===index?1.7:1));notify(`DESTINATION / ${sector.name.toUpperCase()} LOCKED`);chime();
+    }
+
+    // ── First person controls, collision, and inspect / return state machine ─────
+    function showPause(){if(mode==='chart'||mode==='return')return;mode='paused';keys.clear();velocity.set(0,0,0);$('boarding').hidden=false;$('start-label').textContent='RETURN TO BRIDGE';$('load-status').textContent='Your orbit is holding. Click to resume.';$('crosshair').hidden=true;$('prompt').hidden=true;document.body.classList.remove('playing');}
+    async function requestLock(){
+      if(coarsePointer){fallbackLook=true;return;}
+      try{if(!renderer.domElement.requestPointerLock)throw new Error('Pointer lock unavailable');await renderer.domElement.requestPointerLock();fallbackLook=false;}
+      catch(error){fallbackLook=true;notify('Drag to look · WASD to move · Esc to pause');}
+    }
+    function start(){if(!ready)return;mode='walk';$('boarding').hidden=true;$('crosshair').hidden=false;document.body.classList.add('playing');renderer.domElement.focus();void initAudio();void requestLock();}
+    function openChart(){
+      savedView.position.copy(camera.position);savedView.quaternion.copy(camera.quaternion);mode='chart';keys.clear();velocity.set(0,0,0);$('chart').hidden=false;$('crosshair').hidden=true;$('prompt').hidden=true;
+      if(document.pointerLockElement)document.exitPointerLock();chime();document.querySelector('.sector.selected').focus();
+    }
+    function closeChart(){if(mode!=='chart')return;mode='return';$('chart').hidden=true;chime();renderer.domElement.focus();void requestLock();}
+    function interact(){if(mode==='chart'){closeChart();return;}if(mode!=='walk'||!nearStation)return;if(nearStation.id==='nav')openChart();else if(nearStation.id==='warp')toggleWarp();else cycleMood();}
+    $('start').addEventListener('click',start);
+    $('mute').addEventListener('click',async()=>{const existed=!!audio;await initAudio();if(existed)setMute(!muted);});
+    $('close-chart').addEventListener('click',closeChart);
+    document.querySelectorAll('.sector').forEach(button=>{button.addEventListener('click',()=>selectSector(Number(button.dataset.sector)));button.addEventListener('pointerenter',()=>chime('hover'));});
+    document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===renderer.domElement){fallbackLook=false;if(mode==='paused')start();}else if(mode==='walk'&&!fallbackLook)showPause();});
+    document.addEventListener('pointerlockerror',()=>{if(mode==='walk'){fallbackLook=true;notify('Pointer capture unavailable. Drag to look.');}});
+    document.addEventListener('keydown',event=>{
+      if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code))event.preventDefault();
+      if(event.code==='KeyM'&&!event.repeat){const existed=!!audio;void initAudio().then(()=>{if(existed)setMute(!muted);});}
+      if(event.code==='Enter'&&(mode==='menu'||mode==='paused')){event.preventDefault();start();return;}
+      if(event.code==='Escape'){if(mode==='chart'){event.preventDefault();closeChart();}else if(mode==='walk'&&fallbackLook)showPause();return;}
+      if(event.code==='KeyE'&&!event.repeat){event.preventDefault();interact();}
+      if(mode==='chart'){if(['Digit1','Digit2','Digit3'].includes(event.code))selectSector(Number(event.code.slice(-1))-1);if(event.code==='Space'&&!event.repeat)selectSector((sectorIndex+1)%3);return;}
+      if(mode==='walk')keys.add(event.code);
+    });
+    document.addEventListener('keyup',event=>keys.delete(event.code));
+    window.addEventListener('blur',()=>{keys.clear();velocity.set(0,0,0);if(mode==='walk')showPause();});
+    document.addEventListener('visibilitychange',()=>{keys.clear();if(document.hidden){if(mode==='walk')showPause();if(audio)void audio.ctx.suspend();}else if(audio&&mode==='walk')void audio.ctx.resume();});
+    let dragging=false,lastPointerX=0,lastPointerY=0;
+    renderer.domElement.addEventListener('pointerdown',event=>{
+      if(mode==='chart'){
+        const rect=renderer.domElement.getBoundingClientRect(),mouse=new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
+        const ray=new THREE.Raycaster();ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(mapNodes);if(hits.length)selectSector(mapNodes.indexOf(hits[0].object));return;
+      }
+      if(mode==='walk'&&fallbackLook){dragging=true;lastPointerX=event.clientX;lastPointerY=event.clientY;renderer.domElement.setPointerCapture(event.pointerId);}
+    });
+    renderer.domElement.addEventListener('pointerup',()=>dragging=false);
+    renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
+    renderer.domElement.addEventListener('lostpointercapture',()=>dragging=false);
+    document.addEventListener('pointermove',event=>{
+      if(mode!=='walk')return;
+      let dx=0,dy=0;
+      if(document.pointerLockElement===renderer.domElement){dx=event.movementX;dy=event.movementY;}
+      else if(dragging&&event.buttons){dx=event.clientX-lastPointerX;dy=event.clientY-lastPointerY;lastPointerX=event.clientX;lastPointerY=event.clientY;}else{dragging=false;return;}
+      yaw-=dx*.002;pitch=clamp(pitch-dy*.0017,-1.25,1.25);
+    });
+    renderer.domElement.style.touchAction='none';
+    document.querySelectorAll('#touch button').forEach(button=>{
+      button.addEventListener('pointerdown',event=>{event.preventDefault();button.setPointerCapture(event.pointerId);if(button.dataset.key==='KeyE')interact();else keys.add(button.dataset.key);});
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,()=>keys.delete(button.dataset.key));
+    });
+    const playerRadius=.27;
+    function canOccupy(x,z){
+      // The forward limit sits behind every glass pane, including the curved sides.
+      if(Math.abs(x)>4.43||z>6.35||z< -6.35+1.05*(x/5)**2)return false;
+      for(const c of colliders){const dx=x-c.x,dz=z-c.z,cs=Math.cos(c.angle),sn=Math.sin(c.angle),lx=cs*dx-sn*dz,lz=sn*dx+cs*dz;const qx=Math.max(Math.abs(lx)-c.hx,0),qz=Math.max(Math.abs(lz)-c.hz,0);if(qx*qx+qz*qz<playerRadius*playerRadius)return false;}
+      return true;
+    }
+    function movePlayer(dt){
+      let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
+      let strafe=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+      const length=Math.hypot(forward,strafe);if(length>0){forward/=length;strafe/=length;}
+      const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?4.5:2.35;
+      const targetX=(strafe*Math.cos(yaw)-forward*Math.sin(yaw))*speed,targetZ=(-forward*Math.cos(yaw)-strafe*Math.sin(yaw))*speed;
+      const damping=1-Math.exp(-10*dt);velocity.x=THREE.MathUtils.lerp(velocity.x,targetX,damping);velocity.z=THREE.MathUtils.lerp(velocity.z,targetZ,damping);
+      // Substeps plus axis sliding prevent tunnelling and allow natural wall gliding.
+      const steps=Math.max(1,Math.ceil(Math.hypot(velocity.x,velocity.z)*dt/.08));
+      for(let i=0;i<steps;i++){const nx=player.x+velocity.x*dt/steps,nz=player.z+velocity.z*dt/steps;if(canOccupy(nx,player.z))player.x=nx;else velocity.x=0;if(canOccupy(player.x,nz))player.z=nz;else velocity.z=0;}
+      player.y=THREE.MathUtils.lerp(player.y,floorHeight(player.z)+1.7,1-Math.exp(-15*dt));
+      const moving=Math.hypot(velocity.x,velocity.z);walkTime+=dt*moving;
+      camera.position.copy(player);if(!reducedMotion)camera.position.y+=Math.sin(walkTime*7)*.018*Math.min(moving,1);
+      camera.rotation.set(pitch,yaw,reducedMotion?0:Math.sin(walkTime*3.5)*.003*Math.min(moving,1));
+      camera.getWorldDirection(direction);let selected=null,best=.77;
+      for(const station of stations){toward.copy(station.position).sub(camera.position);const distance=toward.length(),dot=direction.dot(toward.normalize());if(distance<station.range&&dot>best){best=dot;selected=station;}}
+      if(selected!==nearStation&&selected)chime('hover');nearStation=selected;
+      $('crosshair').classList.toggle('active',!!selected);$('prompt').hidden=!selected;
+      if(selected)$('prompt').textContent=`[E] ${selected.id==='warp'?(warpEnabled?'Return to Cruise Mode':'Engage Warp / Cruise Mode'):selected.prompt}`;
+      $('bearing').textContent=String(Math.round(((-yaw*180/Math.PI)%360+360)%360)).padStart(3,'0');
+    }
+
+    // ── High DPI displays: actual live graphs, radar, status and rolling logs ─────
+    function drawScreen(screen,t){
+      const {ctx:c,texture,kind}=screen,w=1024,h=512;
+      const accent=moods[moodIndex].primary;
+      c.clearRect(0,0,w,h);c.fillStyle='rgba(3,17,24,.92)';c.fillRect(0,0,w,h);
+      c.strokeStyle=accent;c.lineWidth=2;c.globalAlpha=.55;c.strokeRect(3,3,w-6,h-6);c.globalAlpha=1;
+      c.fillStyle=accent;c.font='19px monospace';c.fillText('A U R E L I A  /  '+({systems:'REACTOR CONTROL',comms:'TACTICAL & COMMS',nav:'STELLAR CARTOGRAPHY',keys:'LOCAL INTERFACE'}[kind]),29,42);
+      c.fillStyle='#87a7a4';c.font='13px monospace';c.textAlign='right';c.fillText('LIVE / '+String(Math.floor(t)).padStart(5,'0'),990,42);c.textAlign='left';
+      c.strokeStyle='#23434b';c.lineWidth=1;c.beginPath();c.moveTo(28,61);c.lineTo(995,61);c.stroke();
+      if(kind==='keys'){
+        for(let row=0;row<3;row++)for(let col=0;col<12;col++){c.fillStyle=(col+row+Math.floor(t))%7===0?accent:'#15353d';c.fillRect(28+col*81,94+row*117,68,84);c.fillStyle='#97c3ba';c.font='22px monospace';c.fillText((col+row*12).toString(16).toUpperCase().padStart(2,'0'),40+col*81,145+row*117);}
+      }else if(kind==='systems'){
+        c.fillStyle='#c8dfd7';c.font='58px monospace';c.fillText(warpEnabled?'WARP':'CRUISE',32,138);c.fillStyle='#8da7a4';c.font='16px monospace';c.fillText('FIELD OUTPUT / '+(42+warpAmount*57).toFixed(1)+' %',34,172);
+        c.strokeStyle='#1c3c44';c.lineWidth=1;
+        for(let y=210;y<385;y+=35){c.beginPath();c.moveTo(30,y);c.lineTo(660,y);c.stroke();}
+        for(let x=30;x<660;x+=63){c.beginPath();c.moveTo(x,210);c.lineTo(x,385);c.stroke();}
+        for(let k=0;k<2;k++){c.strokeStyle=k===0?accent:'#c8a46b';c.lineWidth=k===0?3:1.7;c.beginPath();for(let x=0;x<630;x++){const y=294+Math.sin(x*.028-t*(2+warpAmount*6)+k)*34+Math.sin(x*.073+t*1.3)*12;if(x===0)c.moveTo(30+x,y);else c.lineTo(30+x,y);}c.stroke();}
+        for(let i=0;i<5;i++){c.fillStyle='#759a98';c.font='15px monospace';c.fillText(['CONTAINMENT','CORE TEMP','FUEL RESERVE','FLUX CAPACITY','DRIVE SYNC'][i],730,112+i*68);c.fillStyle='#16343b';c.fillRect(730,127+i*68,245,7);c.fillStyle=i===1?'#d0a66a':accent;c.fillRect(730,127+i*68,180+Math.sin(t+i)*34,7);}
+        c.fillStyle='#c8a46b';c.font='19px monospace';c.fillText(warpEnabled?'[E] DISENGAGE / CRUISE':'[E] ENGAGE WARP DRIVE',32,468);
+      }else if(kind==='comms'){
+        const cx=232,cy=272;
+        for(let r=45;r<=170;r+=42){c.strokeStyle='#28525b';c.beginPath();c.arc(cx,cy,r,0,TAU);c.stroke();}
+        c.save();c.translate(cx,cy);c.rotate(t*.35);c.strokeStyle=accent;c.beginPath();c.moveTo(0,0);c.lineTo(169,0);c.stroke();c.fillStyle=accent;c.globalAlpha=.1;c.beginPath();c.moveTo(0,0);c.arc(0,0,169,-.5,0);c.fill();c.restore();c.globalAlpha=1;
+        for(let i=0;i<6;i++){const a=i*2.4,r=40+i*18;c.fillStyle=i%2?accent:'#d6b27a';c.fillRect(cx+Math.cos(a)*r-3,cy+Math.sin(a)*r-3,6,6);}
+        c.fillStyle='#d7e7df';c.font='28px monospace';c.fillText('ALL SYSTEMS NOMINAL',474,115);
+        for(let i=0;i<4;i++){c.fillStyle='#84a5a4';c.font='16px monospace';c.fillText(['HULL INTEGRITY','LIFE SUPPORT','SHIELD ARRAY','SIGNAL QUALITY'][i],476,165+i*52);c.fillStyle='#183a41';c.fillRect(476,181+i*52,480,5);c.fillStyle=accent;c.fillRect(476,181+i*52,476-i*9,5);}
+        c.strokeStyle='#c8a46b';c.beginPath();for(let x=0;x<475;x++){const y=390+Math.sin(x*.13-t*3)*Math.sin(x*.018)*15;x?c.lineTo(477+x,y):c.moveTo(477+x,y);}c.stroke();c.fillStyle='#c8a46b';c.font='18px monospace';c.fillText('[E] LIGHTING / '+moods[moodIndex].name.toUpperCase(),475,469);
+      }else{
+        c.fillStyle='#e1e9d9';c.font='62px monospace';c.fillText(sectors[sectorIndex].name.toUpperCase(),33,158);c.fillStyle=accent;c.font='21px monospace';c.fillText('SECTOR '+['07','12','19'][sectorIndex]+' / COORDINATES LOCKED',35,204);
+        for(let i=0;i<4;i++){c.fillStyle=i===0?'#beddd2':'#678b8c';c.font='18px monospace';c.fillText('> '+['NAVIGATION SOLUTION STABLE','ORBITAL TELEMETRY RECEIVED','DEEP SCAN / '+String((Math.floor(t*.6)+i)*127).padStart(6,'0'),'LOCAL GRAVITY / NOMINAL'][i],36,280+i*41);}
+        c.strokeStyle=accent;for(let r=35;r<145;r+=36){c.beginPath();c.arc(820,265,r,0,TAU);c.stroke();}c.fillStyle='#d4c19a';c.beginPath();c.arc(820+Math.cos(t*.4)*105,265+Math.sin(t*.4)*105,7,0,TAU);c.fill();c.fillStyle=accent;c.font='18px monospace';c.fillText('[E] OPEN STAR CHART',34,472);
+      }
+      // Faint scanlines stay inside the panels, never across the player's view.
+      c.fillStyle='#001017';c.globalAlpha=.12;for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1);c.globalAlpha=1;texture.needsUpdate=true;
+    }
+
+    // ── One render loop; bounded deltas and progressive warp acceleration ────────
+    const targetPlanet=new THREE.Color(),targetNebula=new THREE.Color(),targetAtmosphere=new THREE.Color();
+    const targetPrimary=new THREE.Color(),targetSecondary=new THREE.Color(),targetBounce=new THREE.Color();
+    function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);}
+    addEventListener('resize',resize);
+    let frames=0;
+    function animate(nowMs){
+      const now=nowMs/1000,dt=Math.min(Math.max(now-lastTime,0),.04);lastTime=now;elapsed+=dt;
+      if(document.hidden)return;
+      const t=elapsed,smoothing=1-Math.exp(-dt*3);
+      if(mode==='walk')movePlayer(dt);
+      else if(mode==='chart'){camera.position.lerp(inspectionPosition,1-Math.exp(-dt*4));camera.quaternion.slerp(inspectionCamera.quaternion,1-Math.exp(-dt*4));}
+      else if(mode==='return'){
+        camera.position.lerp(savedView.position,1-Math.exp(-dt*6));camera.quaternion.slerp(savedView.quaternion,1-Math.exp(-dt*6));
+        if(camera.position.distanceToSquared(savedView.position)<.0002){camera.position.copy(player);camera.rotation.set(pitch,yaw,0);mode='walk';$('crosshair').hidden=false;}
+      }
+      warpAmount=THREE.MathUtils.lerp(warpAmount,warpEnabled?1:0,1-Math.exp(-dt*.85));
+      $('speed').textContent=(.024+warpAmount*3.176).toFixed(3)+' c';
+      mapRoot.rotation.y+=dt*(reducedMotion?.04:.11);galaxy.opacity=.83+Math.sin(t*1.5)*.1;
+      if(!reducedMotion){mapRoot.position.y=2.18+Math.sin(t*.8)*.035;motes.position.y=Math.sin(t*.18)*.13;motes.position.x=Math.sin(t*.13)*.07;}
+      mapNodes.forEach((node,i)=>node.scale.setScalar((i===sectorIndex?1.5:1)*(1+Math.sin(t*2+i)*.12)));
+      planet.rotation.y+=dt*.012;ringDust.rotation.z-=dt*.008;
+      nebula.position.x=Math.sin(t*.05)*2+warpAmount*Math.sin(t*.25)*10;nebula.position.z=warpAmount*16;nebula.opacity=.8+warpAmount*.2;
+      const sector=sectors[sectorIndex],mood=moods[moodIndex];
+      targetPlanet.set(sector.planet);targetNebula.set(sector.nebula);targetAtmosphere.set(sector.atmosphere);
+      planetMaterial.color.lerp(targetPlanet,smoothing*.5);nebula.recolor.lerp(targetNebula,smoothing*.5);atmosphereMaterial.uniforms.tint.value.lerp(targetAtmosphere,smoothing*.5);
+      targetPrimary.set(mood.primary);targetSecondary.set(mood.secondary);targetBounce.set(mood.bounce);
+      mint.color.lerp(targetPrimary,smoothing);mint.emissive.lerp(targetPrimary,smoothing);amber.color.lerp(targetSecondary,smoothing);amber.emissive.lerp(targetSecondary,smoothing);bounce.color.lerp(targetBounce,smoothing);
+      accentLights.forEach(light=>light.color.lerp(targetPrimary,smoothing));
+      hemi.intensity=THREE.MathUtils.lerp(hemi.intensity,mood.ambient,smoothing);
+      if(moodIndex===2&&!reducedMotion)mint.emissiveIntensity=2.8+Math.sin(t*2.5)*.5;else mint.emissiveIntensity=3.3;
+      streakMaterial.opacity=warpAmount*.55;
+      for(let i=0;i<starCount;i++){
+        const j=i*3,k=i*6;starPositions[j+2]+=dt*(.14+warpAmount*90);
+        if(starPositions[j+2]>-26)starPositions[j+2]=-405;
+        streakPositions[k]=starPositions[j];streakPositions[k+1]=starPositions[j+1];streakPositions[k+2]=starPositions[j+2];
+        streakPositions[k+3]=starPositions[j];streakPositions[k+4]=starPositions[j+1];streakPositions[k+5]=starPositions[j+2]-(reducedMotion?9:30)*warpAmount;
+      }
+      starGeo.attributes.position.needsUpdate=true;streakGeo.attributes.position.needsUpdate=true;
+      if(audio&&audio.ctx.state==='running'){
+        const time=audio.ctx.currentTime;
+        for(const {osc,frequency} of audio.oscillators)osc.frequency.setTargetAtTime(frequency*(1+warpAmount*1.7),time,.25);
+        audio.engineFilter.frequency.setTargetAtTime(170+warpAmount*440,time,.3);audio.airGain.gain.setTargetAtTime(.045+warpAmount*.025,time,.3);
+      }
+      if(t-lastScreenTime>.085){for(const screen of screens)drawScreen(screen,t);lastScreenTime=t;}
+      composer.render();frames++;
+    }
+    // Wait for the packed splats, so "Enter bridge" means the entire scene is ready.
+    try{
+      await Promise.all([nebula.initialized,ringDust.initialized,galaxy.initialized,motes.initialized]);
+      for(const screen of screens)drawScreen(screen,0);
+      ready=true;window.bridgeReady=true;clearTimeout(window.bridgeLoadingTimer);$('start').disabled=false;$('start-label').textContent='ENTER THE BRIDGE';$('load-status').textContent=coarsePointer?'Drag to look · Touch controls to explore':'Click to explore · Headphones recommended';
+      renderer.setAnimationLoop(animate);
+    }catch(error){window.reportFailure(error.message);}
+    // Read-only diagnostics make local verification possible without hidden game controls.
+    window.bridgeDiagnostics=()=>({ready,mode,frames,player:{x:player.x,y:player.y,z:player.z},yaw,pitch,station:nearStation?.id??null,warpEnabled,warpAmount,mood:moods[moodIndex].name,sector:sectors[sectorIndex].name,muted,audioState:audio?.ctx.state??'not started',pointerLocked:document.pointerLockElement===renderer.domElement,fallbackLook,colliders:colliders.length,splats:[nebula,ringDust,galaxy,motes].map(m=>m.packedSplats.numSplats),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
+    renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();renderer.setAnimationLoop(null);$('error').hidden=false;$('error').textContent='The graphics context was lost. Reload this page to restart the bridge.';});
+    addEventListener('pagehide',()=>{renderer.setAnimationLoop(null);if(audio)void audio.ctx.close();},{once:true});
+  </script>
+</body>
+</html>
