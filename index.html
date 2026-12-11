@@ -78,6 +78,20 @@
     @media (max-width:800px) { #hud { padding:22px; } .heading,#mission,.top-right .live,.telemetry>div:nth-child(3) { display:none; } .brand strong { font-size:15px; letter-spacing:4px; } #boarding { left:25px; bottom:18vh; } h1 { font-size:48px; } .controls { gap:8px; } .controls .optional { display:none; } #chart { right:20px; width:280px; padding:20px; } #error { inset:15%; } }
     @media (max-height:600px) { #boarding { bottom:19%; } h1 { font-size:42px; margin:15px 0; } #boarding p { display:none; } #mission { display:none; } #chart { max-height:90vh; overflow:auto; } }
     @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+    #ship-name { max-width:min(30vw, 320px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .top-right { gap:12px; }
+    #outfit { color:var(--mint); border-radius:4px; padding:0 10px; width:auto; font:11px monospace; letter-spacing:1px; }
+    #outfit:disabled { opacity:.5; cursor:wait; }
+    #livery { width:min(440px,calc(100% - 32px)); max-height:calc(100dvh - 32px); margin:auto 5vw auto auto; padding:25px; color:var(--white); background:linear-gradient(145deg,#17242bfa,#09131cf8); border:1px solid var(--gold); box-shadow:0 18px 70px #000b; }
+    #livery::backdrop { background:#06101838; }
+    #livery h2 { font:normal 29px Georgia,serif; margin:8px 0; }
+    #livery p { color:var(--muted); font:12px/1.55 monospace; margin:8px 0 16px; }
+    #livery label { display:block; margin:14px 0 6px; color:var(--white); font:11px monospace; letter-spacing:1.3px; text-transform:uppercase; }
+    #livery input,#livery select { font:14px Arial,sans-serif; width:100%; padding:10px 12px; border:1px solid #728681; border-radius:3px; background:#0b1720; color:var(--white); }
+    #livery :is(input,select):focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
+    #livery .livery-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:20px; }
+    #livery .primary { padding:11px 15px; }
+    @media (max-width:600px) { #livery { margin:auto; } #ship-name { max-width:32vw; letter-spacing:2px; } .top-right { gap:7px; } #hud .top { gap:7px; } #hud .brand { gap:6px; } }
   </style>
   <script type="importmap">
     {
@@ -96,10 +110,10 @@
     <div class="top">
       <div class="brand">
         <svg class="mark" viewBox="0 0 38 44" fill="none" aria-hidden="true"><path d="M19 3 36 36H2L19 3Z" stroke="#c8a46b"/><path d="m19 14 10 19H9l10-19Z" stroke="#c8a46b" opacity=".5"/><circle cx="19" cy="27" r="3" fill="#8df1d7"/></svg>
-        <div><strong>AURELIA</strong><div class="eyebrow">Deep space exploration vessel</div></div>
+        <div><strong id="ship-name">AURELIA</strong><div class="eyebrow">Deep space exploration vessel</div></div>
       </div>
       <div class="heading"><div class="eyebrow">Navigation deck · <span id="bearing">000</span>°</div><div class="ticks">┊ · ┊ · <span>▽</span> · ┊ · ┊</div></div>
-      <div class="top-right"><div class="live" id="flight-state">ORBIT STABLE</div><button id="mute" class="icon-button" aria-label="Unmute sound (M)" title="Sound · M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path id="sound-waves" d="m16 9 6 6m0-6-6 6"/></svg></button></div>
+      <div class="top-right"><div class="live" id="flight-state">ORBIT STABLE</div><button id="outfit" class="icon-button" title="Customize ship · L" aria-haspopup="dialog" disabled>LIVERY</button><button id="mute" class="icon-button" aria-label="Unmute sound (M)" title="Sound · M"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path id="sound-waves" d="m16 9 6 6m0-6-6 6"/></svg></button></div>
     </div>
     <div id="mission"><div class="eyebrow">Current destination</div><div class="name" id="destination">Nereid · The quiet frontier</div><div class="detail" id="coordinates">SECTOR 07 / 128.04 · −32.61</div></div>
     <div id="crosshair" hidden></div><div id="prompt" hidden></div>
@@ -122,6 +136,15 @@
     <button class="sector" data-sector="2"><i></i><span><b>Isolde</b><small>19 · VIOLET DRIFT · 12.3 LY</small></span></button>
     <div class="chart-footer"><button id="close-chart" class="text-button">[E] Return to bridge</button><span class="eyebrow">1 / 2 / 3</span></div>
   </aside>
+  <dialog id="livery" aria-labelledby="livery-title">
+    <div class="eyebrow">Aurelia shipworks / Personal refit</div>
+    <h2 id="livery-title">Make it your ship.</h2>
+    <p id="livery-storage">Preview changes as you go. Your livery is saved in this browser.</p>
+    <label for="callsign">Ship name</label><input id="callsign" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="AURELIA">
+    <label for="finish">Hull finish</label><select id="finish"><option value="ivory">Ivory &amp; Gold</option><option value="obsidian">Obsidian &amp; Copper</option><option value="pearl">Glacier &amp; Silver</option></select>
+    <label for="accent">Cruise lighting</label><select id="accent"><option value="jade">Jade</option><option value="violet">Orchid</option><option value="solar">Amber</option><option value="ice">Glacier Blue</option></select>
+    <div class="livery-actions"><button class="text-button" id="reset-livery" type="button">Restore defaults</button><button class="primary" id="done-livery" type="button">DONE</button></div>
+  </dialog>
   <div id="toast" role="status"></div>
   <div id="touch" aria-label="Movement controls"><button class="up" data-key="KeyW" aria-label="Move forward">W</button><button class="left" data-key="KeyA" aria-label="Move left">A</button><button data-key="KeyS" aria-label="Move backward">S</button><button data-key="KeyD" aria-label="Move right">D</button><button data-key="KeyE" aria-label="Interact">E</button></div>
   <div id="error" hidden role="alert"></div>
@@ -203,6 +226,25 @@
     const mint = new THREE.MeshStandardMaterial({color:'#2EE6C5',emissive:'#2EE6C5',emissiveIntensity:3.3,roughness:.3,metalness:.1});
     const amber = new THREE.MeshStandardMaterial({color:'#FF9442',emissive:'#FF9442',emissiveIntensity:3,roughness:.35});
     const whiteGlow = new THREE.MeshBasicMaterial({color:new THREE.Color(2,2.25,2.05),toneMapped:false});
+    const porcelain=metal('#e0d7bd',.39,.20), inset=metal('#bcb092',.48,.30), filigree=metal('#bd945a',.32,.78);
+    const liveryFinishes={
+      ivory:['#e0d7bd','#bcb092','#bd945a'],
+      obsidian:['#374051','#161e2a','#cb784b'],
+      pearl:['#cbdde7','#71889d','#a7cadf']
+    };
+    const liveryAccents={jade:'#2ee6c5',violet:'#d282fa',solar:'#ffae50',ice:'#65bdff'};
+    const liveryKey='aurelia.ship.livery.v1';
+    const defaultLivery={name:'AURELIA',finish:'ivory',accent:'jade'};
+    const cleanName=value=>String(value ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu,'').trim().slice(0,20)||defaultLivery.name;
+    function readLivery(){
+      try{
+        const saved=JSON.parse(localStorage.getItem(liveryKey))||{};
+        return {name:typeof saved.name==='string'?cleanName(saved.name):defaultLivery.name,
+          finish:Object.hasOwn(liveryFinishes,saved.finish)?saved.finish:defaultLivery.finish,
+          accent:Object.hasOwn(liveryAccents,saved.accent)?saved.accent:defaultLivery.accent};
+      }catch{return {...defaultLivery};}
+    }
+    let livery=readLivery();
     const colliders=[];
     function mesh(geometry, material, x=0,y=0,z=0, parent=scene){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m;}
     function box(w,h,d,x,y,z,material=panel,parent=scene){return mesh(new THREE.BoxGeometry(w,h,d),material,x,y,z,parent);}
@@ -250,6 +292,32 @@
       box(1.0,.12,11.5,side*2.8,4.5,1.35,panel);
       for(const dx of [0,.16,.32])tube([[side*(3.1+dx),4.35,-4.1],[side*(2.9+dx),4.63,0],[side*(3.1+dx),4.42,6.8]],.035,dx===0?brass:dark);
     }
+    // Sculpted pressure armor and gilded spine, kept outside the existing walking envelope.
+    const plateShape=new THREE.Shape();
+    plateShape.moveTo(-.8,-.75);plateShape.quadraticCurveTo(-.95,-.25,-.72,.3);
+    plateShape.quadraticCurveTo(-.45,1.05,.2,.86);plateShape.quadraticCurveTo(.9,.71,.83,.15);
+    plateShape.lineTo(.57,-.51);plateShape.quadraticCurveTo(.37,-.82,-.8,-.75);plateShape.closePath();
+    const armorGeo=new THREE.ExtrudeGeometry(plateShape,{depth:.09,bevelEnabled:true,bevelSize:.045,bevelThickness:.035,bevelSegments:2,curveSegments:5});
+    const accentBoltGeo=new THREE.SphereGeometry(.045,8,6);
+    for(const side of [-1,1]){
+      for(const [i,z] of [-4.05,-1.45,1.15,3.75,5.65].entries()){
+        const plate=new THREE.Group();
+        plate.position.set(side*4.60,2.22,z);
+        plate.rotation.y=-side*Math.PI/2;
+        scene.add(plate);
+        mesh(armorGeo,filigree,0,0,-.025,plate);
+        const shell=mesh(armorGeo,porcelain,0,.015,.048,plate);shell.scale.set(.92,.91,1);
+        const underlay=mesh(armorGeo,inset,-.1,-.13,.12,plate);underlay.scale.set(.73,.53,.55);
+        tube([[-.62,-.46,.21],[-.47,-.13,.23],[-.18,.14,.24],[.22,.31,.235],[.56,.33,.20]],.018,filigree,plate);
+        tube([[-.56,-.49,.23],[-.42,-.2,.245],[-.12,.07,.255],[.18,.21,.24]],.009,mint,plate);
+        for(const [x,y] of [[-.53,-.55],[.43,-.37],[.64,.27]])mesh(accentBoltGeo,filigree,x,y,.155,plate);
+        label('DECK 01 / 0'+(i+1),.48,.062,.1,-.27,.207,'#23333b',plate);
+      }
+      const rib=[[side*4.56,.9,-4.95],[side*4.53,2.7,-4.4],[side*3.95,3.83,-3.7],[side*2.42,4.31,-2.2],[side*1.42,4.58,.4],[side*.68,4.59,3.5],[side*.48,4.51,6.25]];
+      tube(rib,.10,porcelain);
+      tube(rib.map(([x,y,z])=>[x-side*.075,y-.055,z]),.027,filigree);
+      tube(rib.slice(2).map(([x,y,z])=>[x-side*.03,y-.094,z]),.010,mint);
+    }
     box(5.8,.2,11.6,0,4.8,1.3,hull);
     // Close the tapered bow roof between the rectangular cabin and curved canopy.
     const bowVertices=[];
@@ -286,7 +354,21 @@
       box(.6,1.1,.22,side*2.4,2.12,6.7,panel);
       label(side===1?'PRESSURE 1.00':'ACCESS SEALED',.65,.1,side*2.4,2.5,6.56,'#8df1d7').rotation.y=Math.PI;
     }
-    label('A U R E L I A   /   0 0 4',2.3,.24,0,4.17,6.45).rotation.y=Math.PI;
+    const registry=label('',2.9,.26,0,4.17,6.45);
+    registry.rotation.y=Math.PI;
+    function applyLivery(){
+      const [shell,panel,trim]=liveryFinishes[livery.finish];
+      porcelain.color.set(shell);inset.color.set(panel);filigree.color.set(trim);
+      $('ship-name').textContent=livery.name;
+      document.title=livery.name+' · Beyond the familiar';
+      $('scene').setAttribute('aria-label',livery.name+' spaceship bridge, an interactive three dimensional environment');
+      const map=registry.material.map,canvas=map.image,ctx=canvas.getContext('2d');
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.font='bold 61px monospace';ctx.fillStyle=trim;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(livery.name+' / 004',canvas.width/2,canvas.height/2,canvas.width-50);
+      map.needsUpdate=true;
+    }
+    applyLivery();
     label('AIRLOCK   •   SEALED',1.5,.16,0,3.5,6.25,'#8df1d7').rotation.y=Math.PI;
 
     // Curved panoramic canopy: independently framed glass panes with subtle reflection marks.
@@ -326,6 +408,15 @@
     cylinder(.88,.88,.05,0,1.07,0,dark,nav);
     ring(.93,.025,0,1.08,0,mint,nav);ring(.71,.012,0,1.09,0,brass,nav);
     for(let i=0;i<12;i++){const a=i*TAU/12;box(.045,.56,.09,Math.sin(a)*.85,.56,Math.cos(a)*.85,brass,nav).rotation.y=a;}
+    // The astrolabe's floating display is cradled by three sculpted armor petals.
+    for(let i=0;i<3;i++){
+      const petal=new THREE.Group();
+      petal.rotation.y=TAU*i/3+Math.PI/3;
+      nav.add(petal);
+      tube([[0,.22,.88],[0,.46,.96],[0,.72,.93],[0,.93,.99]],.092,porcelain,petal);
+      tube([[0,.23,.98],[0,.48,1.055],[0,.71,1.025],[0,.89,1.065]],.018,filigree,petal);
+      mesh(accentBoltGeo,mint,0,.46,1.074,petal);
+    }
     addScreen('nav',1.7,.49,0,1.07,.86,nav).rotation.x=-.63;
     collider(0,-4.72,2.2,2.2);
     label('01 / CELESTIAL NAVIGATION',1.7,.15,0,.75,1.05,'#c8a46b',nav);
@@ -511,6 +602,26 @@
     }
     function closeChart(){if(mode!=='chart')return;mode='return';$('chart').hidden=true;chime();renderer.domElement.focus();void requestLock();}
     function interact(){if(mode==='chart'){closeChart();return;}if(mode!=='walk'||!nearStation)return;if(nearStation.id==='nav')openChart();else if(nearStation.id==='warp')toggleWarp();else cycleMood();}
+    const liveryDialog=$('livery');
+    function syncLiveryFields(){
+      $('callsign').value=livery.name;$('finish').value=livery.finish;$('accent').value=livery.accent;
+    }
+    function previewLivery(){
+      livery={name:cleanName($('callsign').value),finish:$('finish').value,accent:$('accent').value};
+      applyLivery();
+      try{localStorage.setItem(liveryKey,JSON.stringify(livery));}
+      catch{$('livery-storage').textContent='Preview active. Browser storage is unavailable, so changes last for this visit only.';}
+    }
+    function openLivery(){
+      if(!ready||liveryDialog.open||mode==='chart'||mode==='return')return;
+      if(mode==='walk'){showPause();if(document.pointerLockElement)document.exitPointerLock();}
+      syncLiveryFields();liveryDialog.showModal();
+    }
+    $('outfit').addEventListener('click',openLivery);
+    $('done-livery').addEventListener('click',()=>liveryDialog.close());
+    liveryDialog.addEventListener('close',()=>$('outfit').focus());
+    for(const id of ['callsign','finish','accent'])$(id).addEventListener(id==='callsign'?'input':'change',previewLivery);
+    $('reset-livery').addEventListener('click',()=>{livery={...defaultLivery};syncLiveryFields();previewLivery();});
     $('start').addEventListener('click',start);
     $('mute').addEventListener('click',async()=>{const existed=!!audio;await initAudio();if(existed)setMute(!muted);});
     $('close-chart').addEventListener('click',closeChart);
@@ -518,6 +629,8 @@
     document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===renderer.domElement){fallbackLook=false;if(mode==='paused')start();}else if(mode==='walk'&&!fallbackLook)showPause();});
     document.addEventListener('pointerlockerror',()=>{if(mode==='walk'){fallbackLook=true;notify('Pointer capture unavailable. Drag to look.');}});
     document.addEventListener('keydown',event=>{
+      if(liveryDialog.open)return;
+      if(event.code==='KeyL'&&!event.repeat&&!event.altKey&&!event.metaKey&&!event.ctrlKey){openLivery();return;}
       if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code))event.preventDefault();
       if(event.code==='KeyM'&&!event.repeat){const existed=!!audio;void initAudio().then(()=>{if(existed)setMute(!muted);});}
       if(event.code==='Enter'&&(mode==='menu'||mode==='paused')){event.preventDefault();start();return;}
@@ -643,7 +756,7 @@
       const sector=sectors[sectorIndex],mood=moods[moodIndex];
       targetPlanet.set(sector.planet);targetNebula.set(sector.nebula);targetAtmosphere.set(sector.atmosphere);
       planetMaterial.color.lerp(targetPlanet,smoothing*.5);nebula.recolor.lerp(targetNebula,smoothing*.5);atmosphereMaterial.uniforms.tint.value.lerp(targetAtmosphere,smoothing*.5);
-      targetPrimary.set(mood.primary);targetSecondary.set(mood.secondary);targetBounce.set(mood.bounce);
+      targetPrimary.set(moodIndex===0?liveryAccents[livery.accent]:mood.primary);targetSecondary.set(mood.secondary);targetBounce.set(mood.bounce);
       mint.color.lerp(targetPrimary,smoothing);mint.emissive.lerp(targetPrimary,smoothing);amber.color.lerp(targetSecondary,smoothing);amber.emissive.lerp(targetSecondary,smoothing);bounce.color.lerp(targetBounce,smoothing);
       accentLights.forEach(light=>light.color.lerp(targetPrimary,smoothing));
       hemi.intensity=THREE.MathUtils.lerp(hemi.intensity,mood.ambient,smoothing);
@@ -668,7 +781,7 @@
     try{
       await Promise.all([nebula.initialized,ringDust.initialized,galaxy.initialized,motes.initialized]);
       for(const screen of screens)drawScreen(screen,0);
-      ready=true;window.bridgeReady=true;clearTimeout(window.bridgeLoadingTimer);$('start').disabled=false;$('start-label').textContent='ENTER THE BRIDGE';$('load-status').textContent=coarsePointer?'Drag to look · Touch controls to explore':'Click to explore · Headphones recommended';
+      ready=true;window.bridgeReady=true;clearTimeout(window.bridgeLoadingTimer);$('start').disabled=false;$('outfit').disabled=false;$('start-label').textContent='ENTER THE BRIDGE';$('load-status').textContent=coarsePointer?'Drag to look · Touch controls to explore':'Click to explore · Headphones recommended';
       renderer.setAnimationLoop(animate);
     }catch(error){window.reportFailure(error.message);}
     // Read-only diagnostics make local verification possible without hidden game controls.
