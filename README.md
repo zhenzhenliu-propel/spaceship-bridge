@@ -45,3 +45,7 @@ Then open http://localhost:8000.
 - [Three.js](https://threejs.org/) r180 (rendering, post-processing, environment lighting)
 - [Spark](https://sparkjs.dev/) 2.4 (Gaussian splat rendering)
 - Plain HTML, CSS and JavaScript; hosted on GitHub Pages
+
+## Built with
+
+Built with OpenAI Codex using **GPT-6 Astra**.
