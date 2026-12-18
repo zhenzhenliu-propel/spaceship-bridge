@@ -72,6 +72,18 @@
     #toast.visible { opacity:1; }
     #capture-mouse { position:absolute; right:38px; bottom:82px; pointer-events:auto; border:1px solid var(--line); border-radius:4px; padding:9px 12px; background:#08141de6; color:var(--mint); font:11px monospace; }
     @media (max-width:800px) { #capture-mouse { right:22px; } }
+    #helm, #leave-helm, #retry-flight { pointer-events:auto; border:1px solid var(--line); border-radius:4px; background:#08141de6; color:var(--mint); padding:9px 12px; font:12px monospace; }
+    #helm { position:absolute; right:38px; top:100px; }
+    #pilot-hud { position:fixed; top:104px; left:50%; transform:translateX(-50%); width:min(480px,calc(100% - 32px)); padding:12px 14px; z-index:6; border:1px solid #8df1d755; background:#08141deb; font:12px/1.4 monospace; }
+    #pilot-hud strong { color:var(--mint); letter-spacing:1px; }
+    #pilot-readout { display:flex; gap:4px 14px; flex-wrap:wrap; margin:8px 0 4px; font-variant-numeric:tabular-nums; }
+    #pilot-help { color:#a9c3bd; margin:3px 0 9px; }
+    #pilot-message { min-height:1.4em; color:#f5d5a7; margin:3px 0 5px; }
+    #pilot-touch { display:none; position:fixed; bottom:72px; left:50%; transform:translateX(-50%); z-index:7; width:min(480px,calc(100% - 28px)); gap:6px; }
+    #pilot-touch button { flex:1 1 0; min-height:48px; min-width:0; padding:0 2px; border:1px solid #8df1d755; border-radius:4px; background:#0b1e28ed; touch-action:none; font:11px monospace; }
+    body.piloting #mission, body.piloting .heading, body.piloting #hud .controls { visibility:hidden; }
+    @media (pointer:coarse) { body.piloting #pilot-touch { display:flex; } #pilot-help { display:none; } }
+    @media (max-width:800px) { #helm { top:76px; right:22px; } #pilot-hud { top:76px; } }
     #error { position:fixed; z-index:20; inset:30%; background:#101a27; padding:30px; border:1px solid var(--gold); font:14px/1.7 monospace; overflow:auto; }
     #touch { display:none; position:fixed; bottom:90px; left:25px; z-index:7; grid-template-columns:repeat(3,46px); gap:5px; }
     #touch button { width:46px; height:46px; border:1px solid #8df1d755; background:#0b1e28aa; border-radius:4px; touch-action:none; }
@@ -119,11 +131,27 @@
     </div>
     <div id="mission"><div class="eyebrow">Current destination</div><div class="name" id="destination">Nereid · The quiet frontier</div><div class="detail" id="coordinates">SECTOR 07 / 128.04 · −32.61</div></div>
     <div id="crosshair" hidden></div><div id="prompt" hidden></div>
+    <button id="helm" hidden type="button" title="Take the pilot seat · H">Take helm · H</button>
     <button id="capture-mouse" hidden type="button" title="Drag the view without capture">Capture mouse</button>
     <div class="bottom">
       <div class="telemetry"><div><span>PROPULSION</span><b id="speed">0.024 c</b></div><div><span>HULL INTEGRITY</span><b>100<span style="display:inline;color:#7f9493"> %</span></b></div><div><span>BRIDGE LIGHTING</span><b id="mood">Cruise</b></div></div>
       <div class="controls"><span><kbd>WASD</kbd>Move</span><span class="optional"><kbd>SHIFT</kbd>Sprint</span><span><kbd>E</kbd>Interact</span><span class="optional"><kbd>M</kbd>Sound</span><span><kbd>ESC</kbd>Release</span></div>
     </div>
+  </div>
+  <section id="pilot-hud" aria-label="Nereid flight controls" hidden>
+    <strong>NEREID / SHAKEDOWN</strong>
+    <div id="pilot-readout"><span id="pilot-heading"></span><span id="pilot-speed"></span><span id="pilot-throttle"></span><span id="pilot-range"></span></div>
+    <div id="pilot-message" role="status"></div>
+    <p id="pilot-help">A/D steer · W/S throttle · Space stop · E exit</p>
+    <button id="leave-helm" type="button">Leave helm</button>
+    <button id="retry-flight" type="button" hidden>Fly again</button>
+  </section>
+  <div id="pilot-touch" aria-label="Touch flight controls">
+    <button data-flight="KeyA" aria-label="Steer left">Left</button>
+    <button data-flight="KeyD" aria-label="Steer right">Right</button>
+    <button data-flight="KeyW" aria-label="Increase throttle">Throttle +</button>
+    <button data-flight="KeyS" aria-label="Decrease throttle">Throttle −</button>
+    <button data-flight="Space" aria-label="Cut throttle">Stop</button>
   </div>
   <section id="boarding" aria-label="Enter the bridge">
     <div class="chapter">EXPEDITION 004 / THE OUTER REACH</div>
@@ -495,7 +523,19 @@
     const starCount=2300,starPositions=new Float32Array(starCount*3),starColors=new Float32Array(starCount*3),streakPositions=new Float32Array(starCount*6);
     for(let i=0;i<starCount;i++){const j=i*3;starPositions[j]=(random()-.5)*500;starPositions[j+1]=(random()-.5)*290;starPositions[j+2]=-38-random()*370;const a=.45+random()*.55;starColors[j]=a*.83;starColors[j+1]=a*.94;starColors[j+2]=a;}
     const starGeo=new THREE.BufferGeometry();starGeo.setAttribute('position',new THREE.BufferAttribute(starPositions,3));starGeo.setAttribute('color',new THREE.BufferAttribute(starColors,3));
-    scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({size:.32,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:.95,toneMapped:false})));
+    const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({size:.32,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:.95,toneMapped:false}));
+    scene.add(stars);
+    const beacon=new THREE.Group();
+    const beaconAmber=new THREE.MeshBasicMaterial({color:'#ffca82',toneMapped:false});
+    const beaconMint=new THREE.MeshBasicMaterial({color:'#89ffe8',toneMapped:false});
+    const gate={x:9,z:55,radius:4.5};
+    mesh(new THREE.TorusGeometry(gate.radius,.075,8,96),beaconMint,0,0,0,beacon);
+    mesh(new THREE.TorusGeometry(gate.radius+.28,.027,6,96),beaconAmber,0,0,0,beacon);
+    for(let i=0;i<8;i++){
+      const a=i*TAU/8;
+      box(.4,.4,.45,Math.cos(a)*(gate.radius+.28),Math.sin(a)*(gate.radius+.28),0,i%2?beaconAmber:beaconMint,beacon).rotation.z=a;
+    }
+    beacon.visible=false;scene.add(beacon);
     const streakGeo=new THREE.BufferGeometry();streakGeo.setAttribute('position',new THREE.BufferAttribute(streakPositions,3));
     const streakMaterial=new THREE.LineBasicMaterial({color:'#91e7e1',transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});scene.add(new THREE.LineSegments(streakGeo,streakMaterial));
     const quaternion=new THREE.Quaternion();
@@ -617,10 +657,96 @@
     function syncMouseControl(){
       $('capture-mouse').hidden=mode!=='walk'||coarsePointer||hasMouseLock();
     }
-    function clearMovement(){keys.clear();dragPointer=null;velocity.set(0,0,0);}
+    const pilotSeat=new THREE.Vector3(1.45,1.95,-4.18);
+    const flightPoint=new THREE.Vector3();
+    const flight={x:0,z:0,heading:0,throttle:0,speed:0,state:'approach'};
+    const maxFlightSpeed=20;
+    const pilotKeys=new Set(['KeyW','ArrowUp','KeyS','ArrowDown','KeyA','ArrowLeft','KeyD','ArrowRight']);
+    const flightTouch=new Map();
+    const bearingToGate=()=>Math.atan2(gate.x-flight.x,gate.z-flight.z);
+    const alignment=()=>Math.atan2(Math.sin(bearingToGate()-flight.heading),Math.cos(bearingToGate()-flight.heading));
+    const pilotDistance=()=>Math.hypot(gate.x-flight.x,gate.z-flight.z);
+    function clearMovement(){keys.clear();flightTouch.clear();dragPointer=null;velocity.set(0,0,0);}
+    function stopFlight(){flight.throttle=0;flight.speed=0;keys.delete('KeyW');keys.delete('ArrowUp');for(const [id,key] of flightTouch)if(key==='KeyW')flightTouch.delete(id);}
+    function setFlightStatus(message){if($('pilot-message').textContent!==message)$('pilot-message').textContent=message;}
+    function resetFlight(){
+      Object.assign(flight,{x:0,z:0,heading:0,state:'approach'});
+      stopFlight();clearMovement();$('retry-flight').hidden=true;
+      updateFlight(0);
+    }
+    function enterHelm(){
+      if(mode!=='walk')return;
+      mode='pilot';if(hasMouseLock())document.exitPointerLock();
+      $('helm').hidden=true;$('crosshair').hidden=true;$('prompt').hidden=true;
+      $('pilot-hud').hidden=false;document.body.classList.replace('playing','piloting');
+      camera.position.copy(pilotSeat);camera.rotation.set(0,0,0);
+      $('flight-state').textContent='PILOT CONTROL';syncMouseControl();resetFlight();
+      $('leave-helm').focus({preventScroll:true});chime();
+    }
+    function exitHelm(resume=true){
+      if(mode!=='pilot')return;
+      stopFlight();clearMovement();mode='walk';beacon.visible=false;
+      stars.position.set(0,0,0);stars.rotation.y=0;planetGroup.position.set(13,9,-72);
+      $('pilot-hud').hidden=true;document.body.classList.remove('piloting');
+      $('flight-state').textContent=warpEnabled?'WARP TRANSIT':'ORBIT STABLE';
+      camera.position.copy(player);camera.rotation.set(pitch,yaw,0);
+      if(resume){document.body.classList.add('playing');$('helm').hidden=false;$('crosshair').hidden=false;renderer.domElement.focus();void requestLock();}
+    }
+    function updateFlight(dt){
+      if(flight.state==='approach'){
+        const pressed=(a,b)=>keys.has(a)||keys.has(b)||[...flightTouch.values()].includes(a);
+        const turn=Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));
+        const power=Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown'));
+        flight.heading=(flight.heading+turn*dt*.72+TAU)%TAU;
+        flight.throttle=clamp(flight.throttle+power*dt*.65,0,1);
+        flight.speed=flight.throttle*maxFlightSpeed;
+        const oldX=flight.x,oldZ=flight.z;
+        flight.x+=Math.sin(flight.heading)*flight.speed*dt;
+        flight.z+=Math.cos(flight.heading)*flight.speed*dt;
+        if(oldZ<gate.z&&flight.z>=gate.z){
+          const at=(gate.z-oldZ)/(flight.z-oldZ);
+          const crossX=THREE.MathUtils.lerp(oldX,flight.x,at);
+          const passed=Math.abs(crossX-gate.x)<gate.radius;
+          flight.x=crossX;flight.z=gate.z;stopFlight();
+          flight.state=passed?'passed':'missed';$('retry-flight').hidden=false;
+          setFlightStatus(passed?'Beacon cleared. Shakedown complete.':'Missed the ring. Fly again to retry.');
+          if(passed)chime();
+        }else if(pilotDistance()>130){
+          stopFlight();flight.state='missed';$('retry-flight').hidden=false;
+          setFlightStatus('Outside the course. Fly again to retry.');
+        }
+      }
+      const c=Math.cos(flight.heading),sn=Math.sin(flight.heading);
+      const project=(x,z)=>flightPoint.set(pilotSeat.x+x*c-z*sn,pilotSeat.y,pilotSeat.z-(x*sn+z*c));
+      beacon.position.copy(project(gate.x-flight.x,gate.z-flight.z));
+      beacon.rotation.y=flight.heading;beacon.visible=flight.state==='approach';
+      planetGroup.position.copy(project(13-flight.x,72-flight.z));planetGroup.position.y=9;
+      stars.position.copy(project(-flight.x,-flight.z)).sub(pilotSeat).multiplyScalar(reducedMotion?.18:.55);
+      stars.rotation.y=flight.heading;
+      $('pilot-heading').textContent=`HDG ${String(Math.round(flight.heading*360/TAU)%360).padStart(3,'0')}°`;
+      $('pilot-speed').textContent=`${flight.speed.toFixed(1)} m/s`;
+      $('pilot-throttle').textContent=`THR ${Math.round(flight.throttle*100)}%`;
+      $('pilot-range').textContent=`RNG ${pilotDistance().toFixed(1)} m`;
+      if(flight.state==='approach'){
+        const offset=Math.round(alignment()*360/TAU);
+        setFlightStatus(Math.abs(offset)<=3?'On course · fly through the ring':`Turn ${offset>0?'right':'left'} ${Math.abs(offset)}° to the beacon`);
+      }
+    }
+    $('helm').addEventListener('click',enterHelm);
+    $('leave-helm').addEventListener('click',()=>exitHelm());
+    $('retry-flight').addEventListener('click',resetFlight);
+    document.querySelectorAll('#pilot-touch button').forEach(button=>{
+      button.addEventListener('pointerdown',event=>{
+        if(mode!=='pilot')return;
+        event.preventDefault();button.setPointerCapture(event.pointerId);
+        if(button.dataset.flight==='Space')stopFlight();else flightTouch.set(event.pointerId,button.dataset.flight);
+      });
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,event=>flightTouch.delete(event.pointerId));
+    });
     function showPause(){
       if(mode==='menu')return;
-      mode='paused';clearMovement();$('chart').hidden=true;$('boarding').hidden=false;
+      if(mode==='pilot')exitHelm(false);
+      mode='paused';$('helm').hidden=true;clearMovement();$('chart').hidden=true;$('boarding').hidden=false;
       $('start-label').textContent='RETURN TO BRIDGE';$('load-status').textContent='Your orbit is holding. Click to resume.';
       $('crosshair').hidden=true;$('prompt').hidden=true;document.body.classList.remove('playing');
       syncMouseControl();
@@ -640,13 +766,13 @@
       if(mode!=='walk')return;
       renderer.domElement.focus();void requestLock();
     });
-    function start(){if(!ready)return;mode='walk';$('boarding').hidden=true;$('crosshair').hidden=false;document.body.classList.add('playing');renderer.domElement.focus();syncMouseControl();void initAudio();void requestLock();}
+    function start(){if(!ready)return;mode='walk';$('helm').hidden=false;$('boarding').hidden=true;$('crosshair').hidden=false;document.body.classList.add('playing');renderer.domElement.focus();syncMouseControl();void initAudio();void requestLock();}
     function openChart(){
-      savedView.position.copy(camera.position);savedView.quaternion.copy(camera.quaternion);mode='chart';clearMovement();$('chart').hidden=false;$('crosshair').hidden=true;$('prompt').hidden=true;syncMouseControl();
+      savedView.position.copy(camera.position);savedView.quaternion.copy(camera.quaternion);mode='chart';$('helm').hidden=true;clearMovement();$('chart').hidden=false;$('crosshair').hidden=true;$('prompt').hidden=true;syncMouseControl();
       if(document.pointerLockElement)document.exitPointerLock();chime();document.querySelector('.sector.selected').focus();
     }
     function closeChart(){if(mode!=='chart')return;mode='return';$('chart').hidden=true;chime();renderer.domElement.focus();void requestLock();}
-    function interact(){if(mode==='chart'){closeChart();return;}if(mode!=='walk'||!nearStation)return;if(nearStation.id==='nav')openChart();else if(nearStation.id==='warp')toggleWarp();else cycleMood();}
+    function interact(){if(mode==='chart'){closeChart();return;}if(mode==='pilot'){exitHelm();return;}if(mode!=='walk'||!nearStation)return;if(nearStation.id==='nav')openChart();else if(nearStation.id==='warp')toggleWarp();else cycleMood();}
     const liveryDialog=$('livery');
     function syncLiveryFields(){
       $('callsign').value=livery.name;$('finish').value=livery.finish;$('accent').value=livery.accent;
@@ -659,7 +785,7 @@
     }
     function openLivery(){
       if(!ready||liveryDialog.open||mode==='chart'||mode==='return')return;
-      if(mode==='walk'){showPause();if(document.pointerLockElement)document.exitPointerLock();}
+      if(mode==='walk'||mode==='pilot'){showPause();if(document.pointerLockElement)document.exitPointerLock();}
       syncLiveryFields();liveryDialog.showModal();
     }
     $('outfit').addEventListener('click',openLivery);
@@ -686,19 +812,27 @@
       if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(event.code))event.preventDefault();
       if(event.code==='KeyM'&&!event.repeat){const existed=!!audio;void initAudio().then(()=>{if(existed)setMute(!muted);});}
       if(event.code==='Enter'&&(mode==='menu'||mode==='paused')){event.preventDefault();start();return;}
+      if(event.code==='KeyH'&&mode==='walk'&&!event.repeat&&!event.metaKey&&!event.ctrlKey&&!event.altKey){enterHelm();return;}
+      if(mode==='pilot'){
+        if(event.code==='KeyE'||event.code==='Escape'){event.preventDefault();if(!event.repeat)exitHelm();return;}
+        if(event.code==='Space'){stopFlight();return;}
+        if(pilotKeys.has(event.code)&&!event.repeat)keys.add(event.code);
+        return;
+      }
       if(event.code==='Escape'){if(mode==='chart'){event.preventDefault();closeChart();}else if(mode==='walk'&&!hasMouseLock())showPause();return;}
       if(event.code==='KeyE'&&!event.repeat){event.preventDefault();interact();}
       if(mode==='chart'){if(['Digit1','Digit2','Digit3'].includes(event.code))selectSector(Number(event.code.slice(-1))-1);if(event.code==='Space'&&!event.repeat)selectSector((sectorIndex+1)%3);return;}
       if(mode==='walk')keys.add(event.code);
     });
     document.addEventListener('keyup',event=>keys.delete(event.code));
-    window.addEventListener('blur',()=>{clearMovement();if(mode==='walk')showPause();});
+    window.addEventListener('blur',()=>{clearMovement();if(mode==='walk')showPause();else if(mode==='pilot')stopFlight();});
     document.addEventListener('visibilitychange',()=>{
       clearMovement();
       if(document.hidden){
-        if(mode==='walk'||mode==='return'||mode==='chart')showPause();
+        if(mode==='pilot')stopFlight();
+        else if(mode==='walk'||mode==='return'||mode==='chart')showPause();
         void setAudioActive(false);
-      }else if(mode==='walk'){void setAudioActive(true);}
+      }else if(mode==='walk'||mode==='pilot'){void setAudioActive(true);}
     });
     renderer.domElement.addEventListener('pointerdown',event=>{
       if(mode==='chart'){
@@ -799,17 +933,19 @@
     addEventListener('resize',resize);
     let frames=0;
     function animate(nowMs){
-      const now=nowMs/1000,dt=Math.min(Math.max(now-lastTime,0),.04);lastTime=now;elapsed+=dt;
+      const now=nowMs/1000,dt=Math.min(Math.max(now-lastTime,0),mode==='pilot'?.12:.04);lastTime=now;elapsed+=dt;
       if(document.hidden)return;
       const t=elapsed,smoothing=1-Math.exp(-dt*3);
       if(mode==='walk')movePlayer(dt);
+      else if(mode==='pilot')updateFlight(dt);
       else if(mode==='chart'){camera.position.lerp(inspectionPosition,1-Math.exp(-dt*4));camera.quaternion.slerp(inspectionCamera.quaternion,1-Math.exp(-dt*4));}
       else if(mode==='return'){
         camera.position.lerp(savedView.position,1-Math.exp(-dt*6));camera.quaternion.slerp(savedView.quaternion,1-Math.exp(-dt*6));
-        if(camera.position.distanceToSquared(savedView.position)<.0002){camera.position.copy(player);camera.rotation.set(pitch,yaw,0);mode='walk';$('crosshair').hidden=false;syncMouseControl();}
+        if(camera.position.distanceToSquared(savedView.position)<.0002){camera.position.copy(player);camera.rotation.set(pitch,yaw,0);mode='walk';$('helm').hidden=false;$('crosshair').hidden=false;syncMouseControl();}
       }
       warpAmount=THREE.MathUtils.lerp(warpAmount,warpEnabled?1:0,1-Math.exp(-dt*.85));
-      $('speed').textContent=(.024+warpAmount*3.176).toFixed(3)+' c';
+      const flying=mode==='pilot';
+      $('speed').textContent=flying?flight.speed.toFixed(1)+' m/s':(.024+warpAmount*3.176).toFixed(3)+' c';
       mapRoot.rotation.y+=dt*(reducedMotion?.04:.11);galaxy.opacity=.83+Math.sin(t*1.5)*.1;
       if(!reducedMotion){mapRoot.position.y=2.18+Math.sin(t*.8)*.035;motes.position.y=Math.sin(t*.18)*.13;motes.position.x=Math.sin(t*.13)*.07;}
       mapNodes.forEach((node,i)=>node.scale.setScalar((i===sectorIndex?1.5:1)*(1+Math.sin(t*2+i)*.12)));
@@ -823,9 +959,9 @@
       accentLights.forEach(light=>light.color.lerp(targetPrimary,smoothing));
       hemi.intensity=THREE.MathUtils.lerp(hemi.intensity,mood.ambient,smoothing);
       if(moodIndex===2&&!reducedMotion)mint.emissiveIntensity=2.8+Math.sin(t*2.5)*.5;else mint.emissiveIntensity=3.3;
-      streakMaterial.opacity=warpAmount*.55;
+      streakMaterial.opacity=flying?0:warpAmount*.55;
       for(let i=0;i<starCount;i++){
-        const j=i*3,k=i*6;starPositions[j+2]+=dt*(.14+warpAmount*90);
+        const j=i*3,k=i*6;if(!flying)starPositions[j+2]+=dt*(.14+warpAmount*90);
         if(starPositions[j+2]>-26)starPositions[j+2]=-405;
         streakPositions[k]=starPositions[j];streakPositions[k+1]=starPositions[j+1];streakPositions[k+2]=starPositions[j+2];
         streakPositions[k+3]=starPositions[j];streakPositions[k+4]=starPositions[j+1];streakPositions[k+5]=starPositions[j+2]-(reducedMotion?9:30)*warpAmount;
@@ -847,7 +983,7 @@
       renderer.setAnimationLoop(animate);
     }catch(error){window.reportFailure(error.message);}
     // Read-only diagnostics make local verification possible without hidden game controls.
-    window.bridgeDiagnostics=()=>({ready,mode,frames,player:{x:player.x,y:player.y,z:player.z},yaw,pitch,station:nearStation?.id??null,warpEnabled,warpAmount,mood:moods[moodIndex].name,sector:sectors[sectorIndex].name,muted,audioState:audio?.ctx.state??'not started',pointerLocked:hasMouseLock(),fallbackLook:!hasMouseLock(),colliders:colliders.length,splats:[nebula,ringDust,galaxy,motes].map(m=>m.packedSplats.numSplats),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
+    window.bridgeDiagnostics=()=>({ready,mode,frames,player:{x:player.x,y:player.y,z:player.z},yaw,pitch,station:nearStation?.id??null,warpEnabled,warpAmount,mood:moods[moodIndex].name,sector:sectors[sectorIndex].name,muted,flight:{...flight,distance:pilotDistance(),alignment:alignment(),beaconVisible:beacon.visible},camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z},audioState:audio?.ctx.state??'not started',pointerLocked:hasMouseLock(),fallbackLook:!hasMouseLock(),colliders:colliders.length,splats:[nebula,ringDust,galaxy,motes].map(m=>m.packedSplats.numSplats),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
     renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();renderer.setAnimationLoop(null);$('error').hidden=false;$('error').textContent='The graphics context was lost. Reload this page to restart the bridge.';});
     addEventListener('pagehide',event=>{
       if(mode!=='menu')showPause();

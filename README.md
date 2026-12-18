@@ -7,6 +7,7 @@ A playable, procedural deep-space navigation bridge that runs entirely in the br
 ## Features
 
 - **First-person bridge**: walk the navigation deck with mouse look, with a live HUD showing the current destination, propulsion, hull integrity and bridge lighting.
+- **Pilot seat**: steer through the Nereid navigation beacon in a short shakedown flight. The bridge stays steady while the view outside moves.
 - **Star chart**: choose between three sectors in the outer reach, each of which recalibrates the viewport:
   - Nereid, an ocean world (4.2 LY)
   - Vesper, an amber giant (8.7 LY)
@@ -22,6 +23,10 @@ A playable, procedural deep-space navigation bridge that runs entirely in the br
 | Move | W A S D or arrow keys |
 | Sprint | Shift |
 | Interact | E |
+| Take helm | H or Take helm button |
+| Steer / change throttle at helm | A/D and W/S, or arrow keys |
+| Cut throttle at helm | Space |
+| Leave helm | E, Esc, or Leave helm button |
 | Choose a sector (star chart) | 1 / 2 / 3, or Space to cycle |
 | Open livery / refit | L |
 | Toggle sound | M |
@@ -29,6 +34,10 @@ A playable, procedural deep-space navigation bridge that runs entirely in the br
 | Board or resume | Enter |
 
 Press Enter (or the button) on the boarding screen to capture the mouse and step onto the bridge.
+
+### Nereid shakedown
+
+Board the bridge and press **H** (or **Take helm**). Turn right until the alignment cue says **On course**, then hold **W** briefly to bring up throttle. Fly through the glowing ring. A near miss does not count; **Fly again** restarts the course after a pass or miss. **Space** cuts thrust and **E** returns to walking. On touchscreens use the labelled flight buttons. Switching away clears your input and cuts throttle.
 
 ## Running locally
 
